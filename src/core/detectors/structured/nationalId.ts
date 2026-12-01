@@ -1,5 +1,5 @@
 import type { Span } from '../../types';
-import { precededByRefMarker } from './refMarker';
+import { precededByRefMarker, precededByReferenceLabel } from './refMarker';
 
 // National identification numbers. Each branch is gated by a structural/checksum
 // rule so a bare digit run is never flagged as an ID on length alone.
@@ -116,6 +116,11 @@ export function detectNationalIds(text: string): Span[] {
     // Reject case/ticket/order references written as "#567-89-1234" / "№ 567-89-1234":
     // the marker makes it an identifier, not an SSN.
     if (precededByRefMarker(text, m.index)) continue;
+    // Same for the symbol-less, word-cued form ("transaction 456-23-1890",
+    // "invoice 123-45-6789"): a reference-label noun names it a machine-issued
+    // reference code, not a person's SSN. Disjoint from real SSN cues, so a
+    // genuine "SSN 456-23-1890" is untouched.
+    if (precededByReferenceLabel(text, m.index)) continue;
     spans.push({
       start: m.index,
       end: m.index + m[0].length,

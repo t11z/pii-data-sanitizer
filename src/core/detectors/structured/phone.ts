@@ -1,5 +1,5 @@
 import type { Span } from '../../types';
-import { precededByRefMarker } from './refMarker';
+import { precededByRefMarker, precededByReferenceLabel } from './refMarker';
 
 // Candidate runs: an optional leading '+', then digits and common separators.
 const PHONE_RE = /(?<![\w+])\+?\d[\d().\-/ ]{5,}\d(?![\w])/g;
@@ -214,6 +214,10 @@ export function detectPhones(text: string): Span[] {
     // Skip runs marked as a case/ticket/order reference ("Case #567-89-1234",
     // "№ 12 345 678") — the '#'/'№' marker makes it an identifier, not a phone.
     if (precededByRefMarker(text, start)) continue;
+    // Same for the symbol-less, word-cued form ("transaction 457-24-6610",
+    // "invoice 522-19-3047"): a reference-label noun names it a machine-issued
+    // reference code, not a dialled number.
+    if (precededByReferenceLabel(text, start)) continue;
     // Re-balance a leading area-code parenthesis. The candidate run starts at the
     // first digit, so "(212) 555-0199" matches as "212) 555-0199": the inner ')'
     // that closes the area code is captured (digits follow it) but its opening '('
