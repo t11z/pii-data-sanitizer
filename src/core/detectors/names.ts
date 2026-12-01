@@ -253,6 +253,39 @@ function adjoinsDigit(token: Token, text: string): boolean {
   return next >= 48 && next <= 57;
 }
 /**
+ * Symmetric sibling of `adjoinsDigit`: the character immediately BEFORE the
+ * token — with no intervening whitespace — is a decimal digit, so the token is
+ * the letter tail of an alphanumeric identifier that the tokenizer split at a
+ * digit boundary ("G7K2X9M" → …"X","M"; "PT50X" → "X"). Such a fragment can
+ * coincide with a title or role cue ("M" = Monsieur, "No", …), but it is never a
+ * real honorific: a genuine title/role word is always preceded by whitespace,
+ * punctuation, or the start of text, never glued onto a digit. Rejecting the cue
+ * in that position keeps an identifier's trailing letter (passport / BIC /
+ * serial / model-number fragment) from spuriously title-anchoring the next
+ * capitalized word ("…Passport No. G7K2X9M. Billing to …" → FP "Billing"). The
+ * check is structural, so it generalizes to every identifier shape and every
+ * title/role token the tokenizer might strand after a digit.
+ *
+ * Only ONE-letter cues qualify. The stranded identifier tail is a single letter
+ * ("M"); a multi-letter honorific glued to a digit ("Ticket 55Mr. Brown", "4Mrs.
+ * Lane", "Zimmer 5Mme Laurent") is real text whose whitespace was lost in
+ * table / PDF / OCR extraction, and rejecting that cue drops the genuine surname
+ * below threshold — a leak, which is worse than the over-redaction we are fixing.
+ *
+ * The digit run must itself be preceded by a letter, i.e. the cue really sits
+ * inside a MIXED alphanumeric identifier ("G7K2X9M", "ABCD12M"). A bare number
+ * then a letter ("Ref 12M Dupont", "Code 7M. Hollande") is just as likely a real
+ * "M." whose space was lost, so it keeps its title boost. The walk only spans the
+ * single digit run before the token, so it stays linear.
+ */
+function precededByDigit(token: Token, text: string): boolean {
+  if (token.start === 0 || token.end - token.start !== 1) return false;
+  let k = token.start - 1;
+  while (k >= 0 && text.charCodeAt(k) >= 48 && text.charCodeAt(k) <= 57) k--;
+  if (k === token.start - 1 || k < 0) return false;
+  return /[A-Za-z]/.test(text[k]);
+}
+/**
  * The "number" abbreviation — "No."/"Nr." (trailing dot) and the ordinal
  * ligatures "Nº"/"N°" — as it appears in support / KYC / CRM prose: "Passport
  * No. A2B4D7K9", "Account Nr. 55-01", "Serial Nº 7788". The tokenizer keeps the
@@ -469,7 +502,10 @@ function nameStart(
 
   let titleBefore = false;
   let roleBefore = false;
-  if (i > 0 && !prevWasEmittedNameTail) {
+  // `!precededByDigit(prev)` discards a title/role cue that is really the letter
+  // tail of an alphanumeric identifier ("…No. G7K2X9M." strands an "M" that
+  // collides with the French title Monsieur) — see precededByDigit.
+  if (i > 0 && !prevWasEmittedNameTail && !precededByDigit(tokens[i - 1], text)) {
     const prev = tokens[i - 1];
     const between = text.slice(prev.end, tok.start);
     if (isTitle(prev.text) && TITLE_GAP.test(between)) titleBefore = true;
