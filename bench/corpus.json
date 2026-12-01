@@ -1473,6 +1473,27 @@
     "entities": []
   },
   {
+    "text": "Potential fraud alert: transaction 457-24-6610 flagged on the gateway.",
+    "entities": []
+  },
+  {
+    "text": "Invoice 522-19-3047 remains unpaid after two reminders.",
+    "entities": []
+  },
+  {
+    "text": "Confirmation number 578-24-9931 was emailed to the customer.",
+    "entities": []
+  },
+  {
+    "text": "Payroll SSN 529-31-4408 confirmed; order 318-55-7290 shipped separately.",
+    "entities": [
+      {
+        "type": "NATIONAL_ID",
+        "text": "529-31-4408"
+      }
+    ]
+  },
+  {
     "text": "Customer called from 44-20-7946-0958 to dispute the charge.",
     "entities": [
       {

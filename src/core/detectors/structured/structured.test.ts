@@ -1538,6 +1538,35 @@ describe('national id detection', () => {
       '345-67-8901'
     );
   });
+
+  it('does not flag a 3-2-4 run cued by a symbol-less reference-label word', () => {
+    // Held-out, allocation-VALID SSN shapes (all pass isValidSsn; none equal the
+    // gap's "456-23-1890") that are reference codes only because a reference-label
+    // NOUN precedes them — the symbol-less twin of the '#'/'№' marker. Proves the
+    // guard keys on the label word, generalizing across the noun set and the
+    // number, not on any specific value.
+    expect(only('Transaction 457-24-6610 was declined.', 'NATIONAL_ID')).toHaveLength(0);
+    expect(only('Invoice 522-19-3047 is overdue.', 'NATIONAL_ID')).toHaveLength(0);
+    expect(only('Order 318-55-7290 shipped today.', 'NATIONAL_ID')).toHaveLength(0);
+    expect(only('Txn 601-42-8820 reversed by the bank.', 'NATIONAL_ID')).toHaveLength(0);
+    // With the optional "no./number" filler between the label and the digits.
+    expect(only('Confirmation number 578-24-9931 emailed.', 'NATIONAL_ID')).toHaveLength(0);
+    expect(only('Authorization code 433-71-2256 approved.', 'NATIONAL_ID')).toHaveLength(0);
+  });
+
+  it('still detects a genuine SSN cued by an identity word (not a reference label)', () => {
+    // Precision guard for the rule above: the reference-noun set is disjoint from
+    // real SSN cues, so an identity-cued SSN right after one of those words still
+    // surfaces. Held-out valid numbers, none in the suppression test above.
+    expect(only('Payroll SSN 529-31-4408 confirmed.', 'NATIONAL_ID')[0].text).toBe('529-31-4408');
+    expect(only('His social security number 487-60-1193 is on file.', 'NATIONAL_ID')[0].text).toBe(
+      '487-60-1193'
+    );
+    // "transaction" elsewhere in the sentence does not reach across to a cued SSN.
+    expect(
+      only('Transaction failed; customer SSN 312-48-5570 verified.', 'NATIONAL_ID')[0].text
+    ).toBe('312-48-5570');
+  });
 });
 
 describe('passport detection (cue-gated)', () => {
