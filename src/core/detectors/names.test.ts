@@ -786,6 +786,19 @@ describe('title/role cue that is really an identifier-letter fragment ("…X9M. 
     expect(personsFull('Dr. Krimshaw approved the refund.')).toContain('Krimshaw');
   });
 
+  it('keeps a multi-letter honorific glued to a digit (lost whitespace, not an identifier)', () => {
+    // Held-out regression for the review of #299: squashed table / OCR text drops
+    // the space between a number and a real title. Only a single stranded letter is
+    // an identifier tail, so these multi-letter cues must still anchor the surname.
+    expect(personsFull('Ticket 55Mr. Brown called back.')).toContain('Brown');
+    expect(personsFull('Seat 4Mrs. Lane boarded.')).toContain('Lane');
+    expect(personsFull('Page 4Ms. Clark replied.')).toContain('Clark');
+    expect(personsFull('Zimmer 5Mme Laurent wartet.')).toContain('Laurent');
+    // A single letter after a BARE number is not inside a mixed identifier, so a
+    // real "M." that lost its space still anchors the held-out surname.
+    expect(personsFull('Ref 12M. Krimshaw signed.')).toContain('Krimshaw');
+  });
+
   it('proves the held-out guard words and the positive surname are absent from the DB', () => {
     // Held-out proof: detection/non-detection of these rides on the heuristic,
     // never on dictionary membership. (The gap word "Billing" IS an ext-tier

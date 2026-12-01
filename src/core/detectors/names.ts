@@ -265,11 +265,25 @@ function adjoinsDigit(token: Token, text: string): boolean {
  * capitalized word ("…Passport No. G7K2X9M. Billing to …" → FP "Billing"). The
  * check is structural, so it generalizes to every identifier shape and every
  * title/role token the tokenizer might strand after a digit.
+ *
+ * Only ONE-letter cues qualify. The stranded identifier tail is a single letter
+ * ("M"); a multi-letter honorific glued to a digit ("Ticket 55Mr. Brown", "4Mrs.
+ * Lane", "Zimmer 5Mme Laurent") is real text whose whitespace was lost in
+ * table / PDF / OCR extraction, and rejecting that cue drops the genuine surname
+ * below threshold — a leak, which is worse than the over-redaction we are fixing.
+ *
+ * The digit run must itself be preceded by a letter, i.e. the cue really sits
+ * inside a MIXED alphanumeric identifier ("G7K2X9M", "ABCD12M"). A bare number
+ * then a letter ("Ref 12M Dupont", "Code 7M. Hollande") is just as likely a real
+ * "M." whose space was lost, so it keeps its title boost. The walk only spans the
+ * single digit run before the token, so it stays linear.
  */
 function precededByDigit(token: Token, text: string): boolean {
-  if (token.start === 0) return false;
-  const prev = text.charCodeAt(token.start - 1);
-  return prev >= 48 && prev <= 57;
+  if (token.start === 0 || token.end - token.start !== 1) return false;
+  let k = token.start - 1;
+  while (k >= 0 && text.charCodeAt(k) >= 48 && text.charCodeAt(k) <= 57) k--;
+  if (k === token.start - 1 || k < 0) return false;
+  return /[A-Za-z]/.test(text[k]);
 }
 /**
  * The "number" abbreviation — "No."/"Nr." (trailing dot) and the ordinal
