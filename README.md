@@ -4,14 +4,14 @@
 > Zero-knowledge by design: your text never leaves your device. No servers, no
 > storage, no tracking.
 
-### ▶︎ [**Try the live demo**](https://pii-data-sanitizer.web.app/) — paste text, watch PII disappear. Nothing is uploaded.
+### ▶︎ [**Try the live demo**](https://pii-data-sanitizer.tsprock.dev/) — paste text, watch PII disappear. Nothing is uploaded.
 
-[![Live demo](https://img.shields.io/badge/demo-pii--data--sanitizer.web.app-2ea44f)](https://pii-data-sanitizer.web.app/)
+[![Live demo](https://img.shields.io/badge/demo-pii--data--sanitizer.tsprock.dev-2ea44f)](https://pii-data-sanitizer.tsprock.dev/)
 [![CI](https://github.com/t11z/pii-data-sanitizer/actions/workflows/ci.yml/badge.svg)](https://github.com/t11z/pii-data-sanitizer/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/t11z/pii-data-sanitizer?sort=semver)](https://github.com/t11z/pii-data-sanitizer/releases)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
-[![PII Data Sanitizer — detection, pseudonymized output, and identity-grouped mapping](docs/assets/demo.png)](https://pii-data-sanitizer.web.app/)
+[![PII Data Sanitizer — detection, pseudonymized output, and identity-grouped mapping](docs/assets/demo.png)](https://pii-data-sanitizer.tsprock.dev/)
 
 ---
 
@@ -25,7 +25,7 @@ itself never sees your data on any server.
 ## 🛡️ Zero-knowledge
 
 - All detection and replacement happens in the browser (in a Web Worker).
-- No backend, no database, no analytics. Firebase is used **only** as a static
+- No backend, no database, no analytics. Vercel is used **only** as a static
   CDN. A strict Content-Security-Policy blocks outbound connections — the only
   exception is an opt-in connection to a **local** Ollama (see below), which
   stays on your own machine.
@@ -202,11 +202,11 @@ especially welcome — open an issue if you're unsure where to start. 💜
 
 ## ☁️ Deploying
 
-Workflows: `deploy.yml` (live deploy on `main`) and `deploy-preview.yml` 
-(per-PR preview channels).
+Deployed via **Vercel** Git integration (`vercel.json` configures the build
+command, SPA rewrite, and strict security headers; pushes to `main` deploy live
+and PRs get automatic preview URLs).
 
-Full setup (Firebase project, repo variables/secrets, going live) is in
-[`docs/deployment.md`](docs/deployment.md).
+Full setup is in [`docs/deployment.md`](docs/deployment.md).
 
 ## 📦 Releases & changelog
 

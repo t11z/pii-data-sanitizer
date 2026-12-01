@@ -48,7 +48,7 @@ Rate each finding **HIGH** or **MEDIUM** only, with a **confidence score 1–10*
 - **PII exfiltration:** any code path that could send user-supplied text off-device
   (`fetch`, `XMLHttpRequest`, `navigator.sendBeacon`, websockets, analytics,
   third-party SDKs, telemetry). For a zero-knowledge app this is **critical**.
-- **CSP weakening:** changes to `index.html` / `firebase.json` headers that relax the
+- **CSP weakening:** changes to `index.html` / `vercel.json` headers that relax the
   Content-Security-Policy (e.g. adding `unsafe-inline`, `unsafe-eval`, wildcard hosts).
 - **XSS:** Svelte `{@html ...}`, `innerHTML`, or unescaped rendering of user input.
 - **Prototype pollution** in detector/parsing logic that walks attacker-controlled keys.

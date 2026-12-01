@@ -90,7 +90,7 @@ jobs:
 
           - The bundle includes the name packs, the Web Worker and the
             in-browser PDF / DOCX parsers — no further downloads needed.
-          - The `firebase.json` in the source repo ships a strict
+          - The `vercel.json` in the source repo ships a strict
             Content-Security-Policy. Static servers like the ones above do
             not set those headers, but the app does not depend on them to
             function locally.

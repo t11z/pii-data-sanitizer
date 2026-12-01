@@ -5,8 +5,8 @@
     <!--
       Egress-blocking Content-Security-Policy, shipped as a <meta> so it applies in
       EVERY deployment — including the self-hosted release bundle and the dev server,
-      where Firebase's response headers are absent. Keep in sync with the (stronger)
-      header in firebase.json: that copy additionally sets frame-ancestors, which is
+      where Vercel's response headers are absent. Keep in sync with the (stronger)
+      header in vercel.json: that copy additionally sets frame-ancestors, which is
       ignored when delivered via <meta>.
     -->
     <meta

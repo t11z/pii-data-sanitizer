@@ -5,23 +5,21 @@ a CDN serving `dist/`. The source is fully usable and self-hostable.
 
 ## Pieces
 
-| File                                   | Role                                                          |
-| -------------------------------------- | ------------------------------------------------------------ |
-| `.github/workflows/deploy.yml`         | Builds and deploys to the **live** channel on `main`.        |
-| `.github/workflows/deploy-preview.yml` | Builds and deploys each PR to a temporary **preview** channel. |
-| `.github/workflows/release.yml`        | Builds a static bundle and attaches it to a **GitHub Release** for offline / local use. |
-| `firebase.json`, `.firebaserc`         | Hosting config: output dir, SPA rewrite, strict security headers. |
+| File                            | Role                                                                                                |
+| ------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `vercel.json`                   | Hosting config: build command (`npm run build:db && npm run build`), output dir, SPA rewrite, strict security headers. |
+| `.github/workflows/release.yml` | Builds a static bundle and attaches it to a **GitHub Release** for offline / local use.             |
 
 ## One-time setup to go live
 
-1. **Create a Firebase project** and set `default` in `.firebaserc` (or rely on
-   the `FIREBASE_PROJECT_ID` secret).
-2. **Configure repo settings** (Settings → Secrets and variables → Actions):
-   - Secrets: `FIREBASE_SERVICE_ACCOUNT` (a service-account JSON with Hosting
-     access — Firebase console → Project settings → Service accounts → Generate
-     new private key, or run `firebase init hosting:github`) and
-     `FIREBASE_PROJECT_ID`.
-3. Push to `main` → `deploy.yml` publishes the live site; PRs get preview URLs.
+1. **Import the repository in Vercel** (Dashboard → *Add New…* → *Project*).
+   Vercel automatically picks up `vercel.json` for the build command, output
+   directory (`dist`), SPA rewrite, and security headers — no extra GitHub
+   Actions secrets or deploy workflows are required.
+2. **Optional custom domain**: attach your domain (e.g.
+   `pii-data-sanitizer.tsprock.dev`) under *Project Settings → Domains*.
+3. Push to `main` → Vercel publishes the live site automatically; PRs get
+   preview URLs automatically.
 
 ## Offline / local bundle (no Node required)
 
