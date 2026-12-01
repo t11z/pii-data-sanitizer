@@ -59,7 +59,7 @@ function joinUrl(baseUrl: string, path: string): string {
 /**
  * Whether `baseUrl` points at the local loopback interface. The zero-knowledge
  * promise allows talking to a *local* Ollama only; we enforce that here in code so
- * the guarantee holds in every deployment — not just on Firebase, whose CSP also
+ * the guarantee holds in every deployment — not just on Vercel, whose CSP also
  * pins connect-src to loopback. A non-loopback URL (or an unparseable / non-HTTP
  * one) is rejected, so user text is never sent to a remote host. LAN/remote Ollama
  * is intentionally unsupported to keep inference on the user's own machine.
