@@ -7,6 +7,13 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Releases ship a prebuilt, static bundle on the
 [GitHub Releases page](https://github.com/t11z/pii-data-sanitizer/releases).
 
+## [3.0.1](https://github.com/t11z/pii-data-sanitizer/compare/v3.0.0...v3.0.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **names:** limit [#299](https://github.com/t11z/pii-data-sanitizer/issues/299) identifier-fragment guard to one-letter cues inside mixed IDs ([82f1ca7](https://github.com/t11z/pii-data-sanitizer/commit/82f1ca76623dcfe852d5ad7f1f764505618f8a3a))
+
 ## [2.1.0] — 2026-05-29
 
 ### Added
