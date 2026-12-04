@@ -37,11 +37,11 @@ jobs:
     steps:
       # workflow_dispatch builds the dispatched ref (its tag may not exist yet);
       # workflow_call builds the release tag (github.ref is then refs/heads/main).
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || inputs.tag || github.ref }}
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 20
           cache: npm
@@ -125,7 +125,7 @@ jobs:
       # appends the download instructions to those notes and uploads the
       # bundle. Tag push and workflow_dispatch keep replacing the notes.
       - name: Create / update GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
           name: ${{ steps.meta.outputs.tag }}

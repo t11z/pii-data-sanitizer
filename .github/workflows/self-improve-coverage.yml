@@ -40,7 +40,7 @@ jobs:
   discover:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # PAT (when configured) so branches pushed by the loop trigger CI on
           # the resulting PR — GitHub suppresses workflow runs for pushes/PRs
@@ -48,7 +48,7 @@ jobs:
           # when the SELF_IMPROVE_PAT secret is absent (the loop still works,
           # but CI must be re-triggered manually on its PRs).
           token: ${{ secrets.SELF_IMPROVE_PAT || github.token }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 20
           cache: npm
