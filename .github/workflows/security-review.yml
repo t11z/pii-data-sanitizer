@@ -40,7 +40,7 @@ jobs:
       group: security-review-${{ github.event.pull_request.number }}
       cancel-in-progress: true
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # full history so the diff against the base branch is available
       - name: Ensure base ref is available for the diff
@@ -79,7 +79,7 @@ jobs:
       group: security-review-full
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # full history so the --full scan can inspect recent commits
       - name: Run /security-review --full on the whole repo
