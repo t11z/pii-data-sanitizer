@@ -466,3 +466,104 @@ export const CITY_NAMES = new Set<string>([
 export function isCityName(lower: string): boolean {
   return CITY_NAMES.has(lower);
 }
+
+/**
+ * Multi-token place names that collide with a person chain in ORDINARY PROSE —
+ * not the parens frame the two sets above guard. "New York", "San Francisco",
+ * "Los Angeles" and the like are each built from tokens the name DB carries
+ * individually ("new"/"york", "san"/"francisco", "los"/"angeles"), so the
+ * whitespace-joined name walker in `detectors/names.ts` chains them into a
+ * two-token PERSON and scores them like a given+surname pair ("He grew up in
+ * San Francisco" → PERSON "San Francisco"). No single-token guard catches this:
+ * the geographic sense only emerges from the exact multi-token sequence.
+ *
+ * Why a curated set rather than a structural "San/Santa/Los/Las/New + Cap" rule:
+ * those prefixes also head genuine Hispanic surnames ("de San Martín", "de los
+ * Santos"), so a shape rule would silently drop real people. Matching the whole,
+ * closed, well-known place string instead keeps the guard precise — it fires
+ * ONLY when the entire assembled span equals a known place, so a longer real
+ * name that merely starts with one of these tokens still detects. This is a
+ * closed, public-domain gazetteer, so it generalises to every occurrence of
+ * these places, including inputs the corpus has never carried, without touching
+ * name data.
+ *
+ * Deliberately EXCLUDED: multi-token places that are also established personal
+ * (sur)names — "Santa Cruz", "Santa María", "San Martín", "Santo Domingo", "De
+ * la Cruz". Under precision-first we keep detecting a plausible person rather
+ * than suppress one on a string that is at least as often a name, mirroring the
+ * single-token exclusions above. Stored lowercased and ASCII-folded (callers
+ * fold the candidate the same way); endonym/exonym and accented variants are
+ * listed where prose spelling varies.
+ */
+export const MULTI_WORD_PLACES = new Set<string>([
+  // United States
+  'new york',
+  'new york city',
+  'los angeles',
+  'las vegas',
+  'san francisco',
+  'san diego',
+  'san jose',
+  'san antonio',
+  'santa barbara',
+  'santa monica',
+  'santa fe',
+  'santa ana',
+  'santa clara',
+  'san bernardino',
+  'salt lake city',
+  'kansas city',
+  'oklahoma city',
+  'fort worth',
+  'el paso',
+  'long beach',
+  'palo alto',
+  'new haven',
+  'new orleans',
+  'san juan',
+  'las cruces',
+  // Americas (beyond the US)
+  'buenos aires',
+  'rio de janeiro',
+  'sao paulo',
+  'são paulo',
+  'belo horizonte',
+  'porto alegre',
+  'mexico city',
+  'ciudad de mexico',
+  'ciudad juarez',
+  'panama city',
+  'san salvador',
+  'san pedro sula',
+  'puerto rico',
+  // Europe, Middle East & Africa
+  'tel aviv',
+  'abu dhabi',
+  'cape town',
+  'addis ababa',
+  'dar es salaam',
+  'las palmas',
+  'le havre',
+  'san marino',
+  // Asia-Pacific
+  'hong kong',
+  'new delhi',
+  'kuala lumpur',
+  'ho chi minh',
+  'ho chi minh city',
+  'phnom penh',
+  'siem reap',
+  'chiang mai',
+  'ulaan baatar',
+  'ulaanbaatar',
+  'new taipei',
+]);
+
+/**
+ * Membership test for a whole multi-token candidate. The caller passes the
+ * assembled span lowercased with runs of whitespace collapsed to one space; it
+ * should also try the ASCII-folded form so "São Paulo" matches "sao paulo".
+ */
+export function isMultiWordPlace(lowerNormalized: string): boolean {
+  return MULTI_WORD_PLACES.has(lowerNormalized);
+}

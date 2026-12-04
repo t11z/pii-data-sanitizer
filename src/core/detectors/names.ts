@@ -12,7 +12,7 @@ import {
 } from '../context/roleWords';
 import { isSentenceOpener } from '../context/sentenceOpeners';
 import { isLikelyAcronym } from '../context/acronyms';
-import { isCountryName, isCityName } from '../context/places';
+import { isCountryName, isCityName, isMultiWordPlace } from '../context/places';
 import { scoreName } from '../scoring';
 import { latinFold } from '../latinFold';
 
@@ -874,8 +874,20 @@ export function detectNames(text: string, source: NameSource, minConfidence: num
       script: tokens[i].script,
     });
 
+    // Suppress a whole-span match against a known multi-token place name. These
+    // ("New York", "San Francisco", "Los Angeles") are each assembled from
+    // tokens the DB carries individually, so the walker above chains them into
+    // a given+surname-shaped PERSON in ordinary prose. The check is on the FULL
+    // assembled span only, so a longer real name that merely starts with one of
+    // these tokens is unaffected — see context/places.ts (MULTI_WORD_PLACES).
+    let isPlace = false;
+    if (parts > 1) {
+      const key = text.slice(spanStart, spanEnd).toLowerCase().replace(/\s+/g, ' ').trim();
+      isPlace = isMultiWordPlace(key) || isMultiWordPlace(foldLatin(key));
+    }
+
     let nextStart = j + 1;
-    if (confidence >= minConfidence) {
+    if (confidence >= minConfidence && !isPlace) {
       spans.push({
         start: spanStart,
         end: spanEnd,
