@@ -3413,5 +3413,31 @@
         "text": "Krimshaw"
       }
     ]
+  },
+  {
+    "text": "IBAN recipient: NL00 ABNA 0417 1643 00 on record.",
+    "entities": [
+      {
+        "type": "IBAN",
+        "text": "NL00 ABNA 0417 1643 00"
+      }
+    ]
+  },
+  {
+    "text": "Payment advice — IBAN recipient: PT00 0824 6281 9482 1993 5181 9 logged.",
+    "entities": [
+      {
+        "type": "IBAN",
+        "text": "PT00 0824 6281 9482 1993 5181 9"
+      }
+    ]
+  },
+  {
+    "text": "IBAN recipient confirmed receipt of the wire transfer.",
+    "entities": []
+  },
+  {
+    "text": "IBAN recipient: awaiting treasury sign-off.",
+    "entities": []
   }
 ]

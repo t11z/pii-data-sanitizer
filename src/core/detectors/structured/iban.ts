@@ -30,7 +30,14 @@ const IBAN_RE = /\b[A-Z]{2}[ ]?\d{2}(?:[ ]?[A-Z0-9]){10,30}\b/g;
 // An optional, closed-class linking token between the cue word and the
 // separator captures the natural-English constructions writers reach for in
 // support/banking prose: "IBAN is …", "IBAN was …", "IBAN number …",
-// "IBAN no. …", "IBAN reads …". These are the connectors this population uses,
+// "IBAN no. …", "IBAN reads …", "IBAN recipient: …". "recipient" is the
+// account-role noun support/banking templates use to label the receiving
+// account's IBAN ("IBAN recipient: IT89 …"); without it the acronym cue is
+// present yet the mis-keyed/wrong-length rescue the acronym path exists for
+// never fires. It is safe for the same reason as the other connectors: the
+// IBAN SHAPE after the separator stays load-bearing, so "IBAN recipient:
+// pending verification" (or a trailing person name) never matches. These are
+// the connectors this population uses,
 // and confining the group to a small enumerated set (matched at most once) —
 // rather than an arbitrary word run — means the shape gate stays load-bearing:
 // prose without a real IBAN body after the linker (e.g. "IBAN is documented on
@@ -39,7 +46,7 @@ const IBAN_RE = /\b[A-Z]{2}[ ]?\d{2}(?:[ ]?[A-Z0-9]){10,30}\b/g;
 // describes; extending its trigger to natural prose is what makes the OCR /
 // mis-keyed intent signal actually reachable on English tickets.
 const IBAN_CUED_RE =
-  /\bIBAN\b(?:\s+(?:is|was|number|no\.?|reads))?[\s:([{#=]+([A-Z]{2}[ ]?\d{2}(?:[ ]?[A-Z0-9]){10,30})\b/g;
+  /\bIBAN\b(?:\s+(?:is|was|number|no\.?|reads|recipient))?[\s:([{#=]+([A-Z]{2}[ ]?\d{2}(?:[ ]?[A-Z0-9]){10,30})\b/g;
 
 // Second cue-anchored path: the *account-declaration* noun ("account", "acct",
 // "a/c") — not the "IBAN" acronym — immediately preceding an IBAN-shaped run.
