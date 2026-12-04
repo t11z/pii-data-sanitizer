@@ -129,7 +129,8 @@ python3 -m http.server 8080
 
 See `RUN_LOCALLY.md` inside the bundle for Docker / `npx serve` variants. The
 release workflow that produces these bundles is `.github/workflows/release.yml`
-(triggered by pushing a `v*` tag or via *Run workflow*).
+(run when a release-please release PR is merged; see
+[`docs/deployment.md`](docs/deployment.md)).
 
 Other scripts:
 
