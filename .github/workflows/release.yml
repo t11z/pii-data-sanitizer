@@ -5,6 +5,9 @@ name: Release prebuilt bundle
 # can run the sanitizer locally without needing Node.js or npm.
 #
 # Triggers:
+#   - `workflow_call` from release-please.yml with the tag a merged release PR
+#     created → attaches the bundle to the release release-please created (a
+#     tag created with GITHUB_TOKEN does not trigger the tag push below).
 #   - Pushing a tag like `v1.2.3` → release named after the tag.
 #   - Manual `workflow_dispatch` with a `tag` input → creates / updates a
 #     release for that tag on the dispatched ref.
@@ -12,6 +15,12 @@ name: Release prebuilt bundle
 on:
   push:
     tags: ['v*']
+  workflow_call:
+    inputs:
+      tag:
+        description: 'Release tag to build (e.g. v3.1.0); must already exist.'
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       tag:
@@ -26,7 +35,11 @@ jobs:
   build-and-release:
     runs-on: ubuntu-latest
     steps:
+      # workflow_dispatch builds the dispatched ref (its tag may not exist yet);
+      # workflow_call builds the release tag (github.ref is then refs/heads/main).
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || inputs.tag || github.ref }}
 
       - uses: actions/setup-node@v4
         with:
@@ -35,9 +48,12 @@ jobs:
 
       - name: Resolve release tag
         id: meta
+        env:
+          # Set by workflow_dispatch and workflow_call; empty on a tag push.
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            tag="${{ inputs.tag }}"
+          if [ -n "$INPUT_TAG" ]; then
+            tag="$INPUT_TAG"
           else
             tag="${GITHUB_REF_NAME}"
           fi
@@ -104,6 +120,10 @@ jobs:
           (cd out && sha256sum "${bundle}.zip" "${bundle}.tar.gz" > "${bundle}.sha256")
           ls -l out
 
+      # Under workflow_call the release already exists (release-please created
+      # it with the changelog as its notes); this step updates it by tag,
+      # appends the download instructions to those notes and uploads the
+      # bundle. Tag push and workflow_dispatch keep replacing the notes.
       - name: Create / update GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -112,6 +132,7 @@ jobs:
           draft: false
           prerelease: false
           fail_on_unmatched_files: true
+          append_body: ${{ github.event_name != 'workflow_dispatch' && inputs.tag != '' }}
           body: |
             Prebuilt, static bundle of the PII Data Sanitizer — run it
             locally without Node.js or npm.
