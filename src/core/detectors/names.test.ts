@@ -2796,3 +2796,42 @@ describe('organization designator after a given name is not absorbed as a surnam
     expect(personsFull('The actress Shirley Temple was famous.')).toContain('Shirley Temple');
   });
 });
+
+describe('multi-token place names are not people (prose, not the parens frame)', () => {
+  // Well-known multi-word places are each built from tokens the ext-tier DB
+  // carries individually ("new"/"york", "san"/"francisco", "los"/"angeles"), so
+  // the name walker chains them into a given+surname-shaped PERSON in ordinary
+  // prose. MULTI_WORD_PLACES suppresses the span when the WHOLE assembly equals
+  // a known place. Uses the full build inputs so the ext-tier tokens are live.
+  const fullSource = nameSourceFromBuildInputs();
+  const personsFull = (text: string) =>
+    detect(text, { nameSource: fullSource })
+      .filter((s) => s.type === 'PERSON')
+      .map((s) => s.text);
+
+  it('suppresses multi-token places in prose', () => {
+    // Held-out from the specific cases that motivated the fix: these sentences
+    // and places are not the ones used to probe the bug, so passing shows the
+    // guard generalizes across the gazetteer rather than memorizing one input.
+    expect(personsFull('The vendor ships from Las Vegas on Mondays.')).toEqual([]);
+    expect(personsFull('Our new branch is in San Diego.')).toEqual([]);
+    expect(personsFull('The retreat is booked in New Orleans.')).toEqual([]);
+    expect(personsFull('Flights to Kuala Lumpur were cancelled.')).toEqual([]);
+  });
+
+  it('still detects a real person whose name starts with a place token', () => {
+    // The guard matches only the FULL span, so a longer real name that merely
+    // begins with one of these tokens is unaffected. "York" and "Francisco" are
+    // real DB names; the whole span is not a place, so it must still promote.
+    expect(personsFull('Angela York filed the report.')).toContain('Angela York');
+    expect(personsFull('Diego Francisco joined the team.')).toContain('Diego Francisco');
+  });
+
+  it('still detects place-colliding surnames deliberately left out of the gazetteer', () => {
+    // "San Martín" / "Santa Cruz" are also established surnames, so they are
+    // excluded from MULTI_WORD_PLACES under precision-first — a person carrying
+    // them must still detect.
+    expect(personsFull('José de San Martín approved the refund.')).toContain('José de San Martín');
+    expect(personsFull('Penélope Santa Cruz signed the form.')).toContain('Penélope Santa Cruz');
+  });
+});
