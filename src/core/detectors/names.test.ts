@@ -812,6 +812,69 @@ describe('title/role cue that is really an identifier-letter fragment ("…X9M. 
   });
 });
 
+describe('title/role cue that is really a dotted-identifier suffix ("…@acme.mx. Phone:")', () => {
+  // A ccTLD / hostname label ("example.mx" → "mx") is a standalone token glued by
+  // a dot to the label before it. Several such suffixes collide with short
+  // honorifics — ".mx"/Mx, ".ms"/Ms, ".mr"/Mr, ".sr"/Sr — so a sentence that ends
+  // on a domain/email used to let TITLE_GAP read the trailing period as the
+  // title's abbreviation dot ("Mx."), title-anchoring the next capitalized word
+  // ("…@acme.mx. Phone:…" → FP "Phone", "See acme.mx. Reference confirmed." → FP
+  // "Reference"). The fix rejects a title/role cue glued to a preceding "<alnum>."
+  // — the dotted-identifier analogue of the digit guard above — so the spurious
+  // boost disappears. Structural, not vocabulary: it generalizes to every
+  // title/ccTLD collision and every following word.
+  const fullSource = nameSourceFromBuildInputs();
+  const personsFull = (text: string) =>
+    detect(text, { nameSource: fullSource })
+      .filter((s) => s.type === 'PERSON')
+      .map((s) => s.text);
+
+  it('does not title-anchor the word after a domain/email ending in a title ccTLD', () => {
+    // The exact gap shape ("Phone"), plus held-out siblings after other ccTLD
+    // collisions. The sibling words are NOT in the committed dictionary (asserted
+    // below), so the ONLY thing that ever promoted them was the fake title cue
+    // stranded by the TLD — their disappearance proves the fix is the heuristic,
+    // not vocabulary.
+    expect(personsFull('Email: dana.qvist@example.mx. Phone: +52 55 2222 3333.')).not.toContain(
+      'Phone'
+    );
+    expect(personsFull('Visit shop.mx. Qwizzlmorp arrived yesterday.')).not.toContain('Qwizzlmorp');
+    expect(personsFull('Host server01.mr. Vexnarold restarted the node.')).not.toContain(
+      'Vexnarold'
+    );
+    expect(personsFull('Node eu-west.ms. Plindaxor reviewed the log.')).not.toContain('Plindaxor');
+    expect(personsFull('Portal login.sr. Zorbland confirmed the refund.')).not.toContain(
+      'Zorbland'
+    );
+  });
+
+  it('does not drag even a genuine surname shape in on the fake TLD cue', () => {
+    // "Krimshaw" is a real name shape but absent from the DB; after a domain
+    // suffix it carries no evidence of its own, so suppressing the fake title cue
+    // correctly drops it — proving we remove the spurious boost, not a value.
+    expect(personsFull('See acme.mx. Krimshaw to depot.')).toHaveLength(0);
+  });
+
+  it('still honours a REAL standalone title ("Mx. <Surname>")', () => {
+    // Precision-neutral for genuine titles: a real honorific (preceded by
+    // whitespace, not a dotted label) still anchors a held-out surname.
+    expect(personsFull('Reviewed by Mx. Krimshaw today.')).toContain('Krimshaw');
+    expect(personsFull('Contact Mr. Qwizzlmorp for the refund.')).toContain('Qwizzlmorp');
+  });
+
+  it('proves the held-out guard words and the positive surname are absent from the DB', () => {
+    // Held-out proof: detection/non-detection rides on the heuristic, never on
+    // dictionary membership. ("Phone" IS an ext-tier surname — like the #298
+    // "Billing" case it is suppressed here only because, without the fake title
+    // cue, the sentence-initial ext guard drops it — so it is excluded from this
+    // absence assertion.)
+    for (const w of ['qwizzlmorp', 'vexnarold', 'plindaxor', 'zorbland', 'krimshaw']) {
+      expect(fullSource.hasGiven(w, 'Latin'), `${w} should be out-of-DB`).toBe(false);
+      expect(fullSource.hasFamily(w, 'Latin'), `${w} should be out-of-DB`).toBe(false);
+    }
+  });
+});
+
 describe('role cue with label colon ("<RoleNoun>: <Name>")', () => {
   // Ticket / log / form prose introduces a name with a label colon after the
   // role noun ("Engineer: Per Aarvik", "Customer: Mary Jones",

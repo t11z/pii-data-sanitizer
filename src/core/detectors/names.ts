@@ -285,6 +285,26 @@ function precededByDigit(token: Token, text: string): boolean {
   if (k === token.start - 1 || k < 0) return false;
   return /[A-Za-z]/.test(text[k]);
 }
+// A title/role cue only counts as an honorific when it is a standalone word.
+// Many short titles double as the tail of a dotted identifier — a ccTLD or
+// hostname label ("example.mx" → "mx"/Mx, ".ms"/Ms, ".mr"/Mr, ".sr"/Sr), a
+// version/build segment, etc. — glued by a dot to the token before it with no
+// space. When such a suffix ends a sentence, TITLE_GAP reads the sentence's
+// trailing period as the title's abbreviation dot ("Mx."), which licenses the
+// next capitalized word as a title-anchored PERSON: "…@acme.mx. Phone:…" →
+// FP "Phone", "See acme.mx. Reference confirmed." → FP "Reference". The cue is
+// bogus because the surface token is a domain suffix, not an honorific. This is
+// the dotted-identifier analogue of precededByDigit (which discards the same
+// false cue inside an alphanumeric id); it keys on the STRUCTURE — a preceding
+// "<alnum>." glue — so it generalizes to every title/ccTLD collision without
+// enumerating them, while a genuine standalone title ("Email Mx. Dana Qvist"),
+// preceded by whitespace rather than a dot, is untouched.
+function gluedToDottedIdentifier(token: Token, text: string): boolean {
+  const dot = token.start - 1;
+  if (dot < 0 || text[dot] !== '.') return false;
+  const before = dot - 1;
+  return before >= 0 && /[A-Za-z0-9]/.test(text[before]);
+}
 /**
  * The "number" abbreviation — "No."/"Nr." (trailing dot) and the ordinal
  * ligatures "Nº"/"N°" — as it appears in support / KYC / CRM prose: "Passport
@@ -505,7 +525,12 @@ function nameStart(
   // `!precededByDigit(prev)` discards a title/role cue that is really the letter
   // tail of an alphanumeric identifier ("…No. G7K2X9M." strands an "M" that
   // collides with the French title Monsieur) — see precededByDigit.
-  if (i > 0 && !prevWasEmittedNameTail && !precededByDigit(tokens[i - 1], text)) {
+  if (
+    i > 0 &&
+    !prevWasEmittedNameTail &&
+    !precededByDigit(tokens[i - 1], text) &&
+    !gluedToDottedIdentifier(tokens[i - 1], text)
+  ) {
     const prev = tokens[i - 1];
     const between = text.slice(prev.end, tok.start);
     if (isTitle(prev.text) && TITLE_GAP.test(between)) titleBefore = true;
