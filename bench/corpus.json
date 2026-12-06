@@ -3413,5 +3413,36 @@
         "text": "Krimshaw"
       }
     ]
+  },
+  {
+    "text": "Ping the team at orders@shop.mx. Dashboard metrics look stable.",
+    "entities": [
+      {
+        "type": "EMAIL",
+        "text": "orders@shop.mx"
+      }
+    ]
+  },
+  {
+    "text": "Status page hosted at status.mr. Reference logs archived nightly.",
+    "entities": []
+  },
+  {
+    "text": "Reach billing@acme.ms. Summary attached for review.",
+    "entities": [
+      {
+        "type": "EMAIL",
+        "text": "billing@acme.ms"
+      }
+    ]
+  },
+  {
+    "text": "Please contact Mx. Oyelaran Vembrisk about the refund.",
+    "entities": [
+      {
+        "type": "PERSON",
+        "text": "Oyelaran Vembrisk"
+      }
+    ]
   }
 ]
