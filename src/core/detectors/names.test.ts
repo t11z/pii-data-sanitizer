@@ -266,6 +266,29 @@ describe('Thai names (unicameral / caseless)', () => {
   });
 });
 
+describe('Burmese names (Myanmar script, unicameral / caseless)', () => {
+  // Held-out real Burmese names sourced from the ingested Wikidata (CC0) Myanmar
+  // pack; the test only proves the caseless-script detection path, not these
+  // specific strings — Burmese carries no case, so a bare DB hit must suffice
+  // (like Thai, Georgian, and the Indic scripts).
+  const mySource = new PackNameSource();
+  mySource.addWords(['အောင်', 'ကျော်'], { script: 'Myanmar', tier: 'core' });
+  const myPersons = (text: string) =>
+    detect(text, { nameSource: mySource })
+      .filter((s) => s.type === 'PERSON')
+      .map((s) => s.text);
+
+  it('detects a Burmese full name present in the database', () => {
+    expect(myPersons('ကျေးဇူးပြု၍ အောင် ကျော် ကိုဆက်သွယ်ပါ')).toContain('အောင် ကျော်');
+  });
+
+  it('does not flag an unknown Burmese token without context', () => {
+    // Caseless, so detection rests entirely on DB membership: an unknown token
+    // with no title/role cue must not match.
+    expect(myPersons('ဒီနေ့ ဈေးဝယ်ထွက်မယ်')).not.toContain('ဈေးဝယ်ထွက်မယ်');
+  });
+});
+
 describe('context-based detection (generalizes beyond the DB)', () => {
   // All names below are deliberately ABSENT from the name database, so these only
   // pass via the title/role/particle heuristics — never via dictionary lookup.

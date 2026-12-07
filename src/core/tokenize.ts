@@ -43,6 +43,12 @@ const SCRIPT_TESTS: Array<[Script, RegExp]> = [
   // this engine targets (form fields, "name: …", Thai names inside Latin text),
   // where the word tokenizer isolates them like any other script.
   ['Thai', /\p{Script=Thai}/u],
+  // Burmese (the Myanmar script) is a unicameral/caseless Brahmic abugida (like
+  // Thai and the Indic scripts). Burmese prose often runs without spaces, but
+  // personal names surface as discrete delimiter-separated tokens in the
+  // structured/mixed text this engine targets, where the word tokenizer isolates
+  // them like any other script. (Unicode names the script "Myanmar".)
+  ['Myanmar', /\p{Script=Myanmar}/u],
   ['Han', /\p{Script=Han}/u],
 ];
 
