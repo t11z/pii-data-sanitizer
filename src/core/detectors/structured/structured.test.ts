@@ -910,6 +910,41 @@ describe('MAC detection', () => {
     expect(only('bad de1f.2a3b-4c5d here', 'MAC')).toHaveLength(0);
   });
 
+  // Held-out values (not the gap's 1a2b:3c4d:5e6f): a colon-separated
+  // triple-group (colon-quad) address is a MAC when a hardware-address cue
+  // precedes it. The heuristic generalizes over any colon-quad token, not a
+  // memorized literal.
+  it('detects a colon-separated triple-group (colon-quad) MAC behind a MAC cue', () => {
+    const spans = only('Switch uplink MAC 7a9c:1d3e:6b8f registered.', 'MAC');
+    expect(spans).toHaveLength(1);
+    expect(spans[0].text).toBe('7a9c:1d3e:6b8f');
+  });
+
+  it('detects a colon-quad MAC behind a BSSID cue', () => {
+    const spans = only('BSSID d4e5:f6a7:b8c9 seen on channel 6.', 'MAC');
+    expect(spans).toHaveLength(1);
+    expect(spans[0].text).toBe('d4e5:f6a7:b8c9');
+  });
+
+  it('does not flag an uncued colon-quad token (truncated IPv6 prefix) as a MAC', () => {
+    // Without a hardware-address cue a bare three-hextet colon run is
+    // indistinguishable from a written IPv6 prefix, so it must NOT be claimed —
+    // this is the precision guard for the cue-gated colon-quad form.
+    expect(only('The routing prefix 2001:0db8:85a3 covers the lab.', 'MAC')).toHaveLength(0);
+  });
+
+  it('does not slice a longer IPv6 run into a colon-quad MAC even with a nearby cue', () => {
+    // The trailing guard rejects a fourth `:hex` group, so a genuine full IPv6
+    // address is never truncated to its first three hextets.
+    expect(
+      only('MAC table lists 2001:0db8:85a3:0000:0000:8a2e:0370:7334 online', 'MAC')
+    ).toHaveLength(0);
+  });
+
+  it('rejects the broadcast MAC in colon-quad notation', () => {
+    expect(only('MAC ffff:ffff:ffff flood test', 'MAC')).toHaveLength(0);
+  });
+
   it('does not flag a bare 12-hex run without separators', () => {
     expect(only('token 001A2B3C4D5E issued', 'MAC')).toHaveLength(0);
   });

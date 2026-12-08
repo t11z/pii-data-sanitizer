@@ -830,6 +830,28 @@
     "entities": []
   },
   {
+    "text": "Switch uplink MAC 7a9c:1d3e:6b8f registered during the rollout.",
+    "entities": [
+      {
+        "type": "MAC",
+        "text": "7a9c:1d3e:6b8f"
+      }
+    ]
+  },
+  {
+    "text": "BSSID d4e5:f6a7:b8c9 observed on channel 6 overnight.",
+    "entities": [
+      {
+        "type": "MAC",
+        "text": "d4e5:f6a7:b8c9"
+      }
+    ]
+  },
+  {
+    "text": "The routing prefix 2001:0db8:85a3 covers the lab subnet.",
+    "entities": []
+  },
+  {
     "text": "Firmware checksum ab12.cd34.ef56.7890 recorded in the log.",
     "entities": []
   },
