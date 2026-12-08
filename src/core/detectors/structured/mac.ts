@@ -87,13 +87,37 @@ const MAC_DOT6_RE = /(?<![\w.+-])[0-9A-Fa-f]{2}(?:\.[0-9A-Fa-f]{2}){5}(?![\w]|\.
 // a run with at least one a-f digit stays purely structural. The cue is searched
 // in a short fixed window (never `text.slice(0, start)`) to stay linear.
 const DOT6_ALL_DECIMAL_RE = /^[\d.]+$/;
-const DOT6_CUE_RE = /\b(?:MAC|BSSID|HWaddr|ether)\b/i;
-const DOT6_CUE_WINDOW = 32;
+
+// A hardware-address cue sitting just before an otherwise-ambiguous token is the
+// precision gate shared by the cue-dependent forms below (all-decimal dot6 and
+// the colon-quad triple form). The cue is searched in a short fixed window
+// *before* the match (never `text.slice(0, start)`) to stay linear.
+const MAC_CUE_RE = /\b(?:MAC|BSSID|HWaddr|ether)\b/i;
+const MAC_CUE_WINDOW = 32;
+
+function hasPrecedingMacCue(text: string, start: number): boolean {
+  return MAC_CUE_RE.test(text.slice(Math.max(0, start - MAC_CUE_WINDOW), start));
+}
 
 function isUncuedDecimalDot6(text: string, start: number, raw: string): boolean {
   if (!DOT6_ALL_DECIMAL_RE.test(raw)) return false;
-  return !DOT6_CUE_RE.test(text.slice(Math.max(0, start - DOT6_CUE_WINDOW), start));
+  return !hasPrecedingMacCue(text, start);
 }
+
+// Compact triple-group notation separated by a single ':' ("1a2b:3c4d:5e6f") —
+// the colon variant of the Cisco dot/hyphen triple form (MAC_COMPACT_RE). It is
+// handled separately and cue-gated because a bare three-hextet colon run is
+// indistinguishable from a *truncated* IPv6 prefix ("2001:0db8:85a3"): the IP
+// detector correctly declines such a fragment (it is not a valid RFC 4291
+// address), but claiming it as a MAC on shape alone would turn every written
+// IPv6 prefix into a false positive. So — exactly like the bare 12-hex and
+// all-decimal dot6 forms — it is a MAC only when a MAC/BSSID/HWaddr/ether cue
+// sits just before it; the cue supplies the precision pure structure cannot,
+// while still generalizing to any colon-quad address rather than a memorized
+// value. The trailing `(?!...|:[hex])` guard rejects a fourth `:hex` group, so a
+// genuine longer IPv6 run is never sliced into a bogus three-group span.
+const MAC_COLON_QUAD_RE =
+  /(?<![\w:+-])[0-9A-Fa-f]{4}:[0-9A-Fa-f]{4}:[0-9A-Fa-f]{4}(?![\w]|:[0-9A-Fa-f])/g;
 
 // The broadcast MAC (all-`FF`) is a reserved sentinel that identifies no device,
 // so it carries no PII — it shows up in configs, docs, and network diagnostics
@@ -124,6 +148,22 @@ export function detectMacs(text: string): Span[] {
         source: 'mac',
       });
     }
+  }
+  // Cue-gated colon-quad triple form. Structural match alone is ambiguous with a
+  // truncated IPv6 prefix, so it is claimed only when a MAC cue precedes it.
+  // Confidence matches the other cue-dependent form (0.85): it leans on a context
+  // cue rather than pure structure, but still clears the threshold.
+  for (const match of text.matchAll(MAC_COLON_QUAD_RE)) {
+    if (!hasPrecedingMacCue(text, match.index)) continue;
+    if (isBroadcastMac(match[0])) continue;
+    spans.push({
+      start: match.index,
+      end: match.index + match[0].length,
+      type: 'MAC',
+      text: match[0],
+      confidence: 0.85,
+      source: 'mac',
+    });
   }
   // Cue-gated bare form. The span covers only the captured address (group 1),
   // which — because the trailing lookahead consumes nothing — is always the
