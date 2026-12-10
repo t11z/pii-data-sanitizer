@@ -3413,5 +3413,36 @@
         "text": "Krimshaw"
       }
     ]
+  },
+  {
+    "text": "Card ending 4532 0130 0019 7245 routed to the fraud desk for review.",
+    "entities": [
+      {
+        "type": "CREDIT_CARD",
+        "text": "4532 0130 0019 7245"
+      }
+    ]
+  },
+  {
+    "text": "Payment flagged on card ending in 4024-0071-2345-6788 this afternoon.",
+    "entities": [
+      {
+        "type": "CREDIT_CARD",
+        "text": "4024-0071-2345-6788"
+      }
+    ]
+  },
+  {
+    "text": "Mastercard ending in 7731 2 refunds are still pending settlement.",
+    "entities": [
+      {
+        "type": "CREDIT_CARD",
+        "text": "7731"
+      }
+    ]
+  },
+  {
+    "text": "The order ending 1234 5678 9012 3456 shipped from the warehouse.",
+    "entities": []
   }
 ]

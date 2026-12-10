@@ -681,6 +681,37 @@ describe('credit card detection', () => {
     expect(only('Visa ending 1881 was declined.', 'CREDIT_CARD')[0].confidence).toBeLessThan(0.95);
   });
 
+  it('extends the cue span over a full grouped PAN instead of leaking its head group', () => {
+    // When the "card ending" cue is followed by the WHOLE PAN spelled out in
+    // groups (not a true last-four), the first group is the head of a card
+    // number, not a masked reference. The span must cover the entire run so the
+    // whole PAN is redacted — never just its leading four digits. Values below
+    // are held out and Luhn-INVALID, so the full-PAN path emits nothing and this
+    // cue-gated span is the only redaction; detection is purely structural.
+    const grouped = only('Card ending 4532 0130 0019 7245 routed for review.', 'CREDIT_CARD');
+    expect(grouped).toHaveLength(1);
+    expect(grouped[0].text).toBe('4532 0130 0019 7245');
+    const hyphen = only('card ending in 4024-0071-2345-6788 on file.', 'CREDIT_CARD');
+    expect(hyphen).toHaveLength(1);
+    expect(hyphen[0].text).toBe('4024-0071-2345-6788');
+    // A Luhn-VALID PAN written this way is owned by the full-PAN path at 0.95;
+    // the overlap resolver keeps that stronger span (same bounds), so the cue
+    // relaxation never degrades a real card to the partial confidence.
+    const valid = only('Card ending 4111 1111 1111 1111 on the account.', 'CREDIT_CARD');
+    expect(valid).toHaveLength(1);
+    expect(valid[0].text).toBe('4111 1111 1111 1111');
+    expect(valid[0].confidence).toBe(0.95);
+  });
+
+  it('still emits a true masked last-four when the run is not PAN-shaped', () => {
+    // A short digit tail after the last-four (a stray token, an amount) is NOT a
+    // full PAN, so the span stays exactly four digits — the head-group extension
+    // must not over-reach and swallow unrelated numbers. Held-out values.
+    expect(only('Mastercard ending in 7731 2 refunds pending', 'CREDIT_CARD')[0].text).toBe('7731');
+    expect(only('card ending 9054-3 was reissued', 'CREDIT_CARD')[0].text).toBe('9054');
+    expect(only('card ending 4242\t15.00 EUR charged', 'CREDIT_CARD')[0].text).toBe('4242');
+  });
+
   it('does not flag a bare four-digit run without a card-masking cue', () => {
     // Precision guards: "ending NNNN" is only a card cue when a card noun leads
     // it. Unrelated four-digit tokens (suite, ticket, order, year) stay silent,

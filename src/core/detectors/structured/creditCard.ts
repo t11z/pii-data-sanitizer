@@ -133,16 +133,41 @@ function matchesKnownNetwork(digits: string): boolean {
 const MASKED_LAST4_RE =
   /\b(?:card|visa|mastercard|amex|american express|discover|maestro|unionpay|jcb|diners)\b[ \t]*(?:card|no\.?|number|#)?[ \t]*ending\b(?:[ \t]+(?:in|with))?[ \t]*[:#]?[ \t]*(\d{4})(?!\d)/gi;
 
+// Max separated PAN length (4-4-4-4-3 = 19 digits). A card-cued run longer than
+// this is not a card, so the head-group-of-a-full-PAN relaxation below does not
+// apply to it.
+const MAX_PAN_DIGITS = 19;
+
 function detectMaskedLast4(text: string): Span[] {
   const spans: Span[] = [];
   for (const match of text.matchAll(MASKED_LAST4_RE)) {
     const digits = match[1];
     const start = match.index + match[0].length - digits.length;
+    // When the four cued digits are the LEADING group of a full, space-/hyphen-
+    // separated PAN ("card ending 4532 0130 0019 7245"), they are not a masked
+    // last-four — they are the head of a card number the writer spelled out in
+    // full. Emitting only that first group both under-redacts (it leaks 4 of ~16
+    // digits) and mislabels a full PAN as a partial. Extend the span over the
+    // WHOLE grouped run instead, keyed purely on card-length structure so it
+    // generalizes to any number/separator:
+    //   - A Luhn-VALID PAN written this way is independently caught by the
+    //     full-PAN path at 0.95; this 0.6 span has identical bounds, so the
+    //     overlap resolver keeps the stronger one — no behavior change.
+    //   - A Luhn-INVALID run (mis-keyed / OCR / synthetic) emits no full-PAN
+    //     span, so this cue-gated span is the only redaction — and it now covers
+    //     every digit of the run rather than leaking its head group.
+    // Additive by construction: a run that is NOT PAN-shaped (a true masked
+    // last-four like "ending 1881", or "ending 7731 2 refunds") falls through to
+    // the unchanged 4-digit span, so no previously-redacted value is dropped.
+    const run = /^\d(?:[ -]?\d)*/.exec(text.slice(start))?.[0] ?? digits;
+    const runDigits = run.replace(/[ -]/g, '').length;
+    const isFullPanHead = runDigits >= 13 && runDigits <= MAX_PAN_DIGITS;
+    const value = isFullPanHead ? run : digits;
     spans.push({
       start,
-      end: start + digits.length,
+      end: start + value.length,
       type: 'CREDIT_CARD',
-      text: digits,
+      text: value,
       confidence: 0.6,
       source: 'creditCard',
     });
