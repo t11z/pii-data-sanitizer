@@ -2796,3 +2796,71 @@ describe('organization designator after a given name is not absorbed as a surnam
     expect(personsFull('The actress Shirley Temple was famous.')).toContain('Shirley Temple');
   });
 });
+
+describe('toponym-generic prefix opens a place name, not a person', () => {
+  // A multi-word place name ("New York", "San Francisco", "Fort Worth") has each
+  // half independently in the ingested census lists, so the two-token chain used
+  // to score the whole toponym as a confident PERSON. A small set of leading
+  // toponym generics (context/places.ts PLACE_PREFIXES) no longer anchors — or
+  // extends, or corroborates — a name chain when it opens the multi-word place
+  // shape, with no title/role cue to vouch for a real individual.
+  //
+  // All strings below are HELD OUT from the fix's corpus cases (which use New
+  // York / San Francisco / Fort Worth / El Paso / Las Vegas / Los Angeles):
+  // these pair the same generics with DIFFERENT second words, proving the guard
+  // keys off the prefix and generalizes rather than memorizing the benchmarked
+  // places. Uses the FULL committed DB so both halves are genuine hits — the
+  // guard is the only thing standing between them and a PERSON span.
+  const fullSource = nameSourceFromBuildInputs();
+  const personsFull = (text: string) =>
+    detect(text, { nameSource: fullSource })
+      .filter((s) => s.type === 'PERSON')
+      .map((s) => s.text);
+
+  it('does not flag a standalone multi-word place as a person', () => {
+    expect(personsFull('We drove to New Haven for the weekend.')).toEqual([]);
+    expect(personsFull('The conference is in San Antonio this year.')).toEqual([]);
+    expect(personsFull('She grew up near Santa Barbara.')).toEqual([]);
+    expect(personsFull('Our supplier ships out of Port Louis.')).toEqual([]);
+    expect(personsFull('They hiked around Mount Rainier.')).toEqual([]);
+  });
+
+  it('does not let a sentence-opener verb be rescued by a following place', () => {
+    // The verb alone is below threshold; it used to promote only because the
+    // toponym corroborated it. With the place no longer a valid second part the
+    // verb+place span disappears. (Where the place's own second word is itself a
+    // common given name — "San Juan" → "Juan" — that lone token may still detect
+    // on the single-token path; what must not survive is the verb+toponym span.)
+    expect(personsFull('Exploring New Orleans by foot.')).toEqual([]);
+    expect(personsFull('Touring New Brunswick this summer.')).toEqual([]);
+    const sanJuan = personsFull('Visiting San Juan next month.');
+    expect(sanJuan).not.toContain('Visiting San Juan');
+    expect(sanJuan).not.toContain('San Juan');
+  });
+
+  it('does not absorb a trailing place after a real given name', () => {
+    // "Diego" is a real given name, so the leading name may still detect on its
+    // own; what must NOT happen is the whole "<Given> San Diego" chaining into a
+    // single person span. The place is dropped, not merged.
+    expect(personsFull('We met Clara in San Diego last week.')).not.toContain('Clara San Diego');
+    expect(personsFull('Report filed by Omar in Las Cruces.')).not.toContain('Omar Las Cruces');
+  });
+
+  it('still detects a genuine person near a place (guard is prefix-specific)', () => {
+    // A real two-token name adjacent to a place must still detect — the guard
+    // only suppresses the toponym, never the person.
+    expect(personsFull('Dr. Helena Vasquez flew to San Diego.')).toContain('Helena Vasquez');
+    expect(personsFull('New Haven resident Marcus Albright testified.')).toContain(
+      'Marcus Albright'
+    );
+  });
+
+  it('leaves genuine particle surnames intact', () => {
+    // "de la Cruz" / "de los Santos" use the article non-initially after "de",
+    // so the particle-run guard does not fire and the full name still chains.
+    expect(personsFull('The author Juan de la Vega signed it.')).toContain('Juan de la Vega');
+    expect(personsFull('Contact Maria de los Reyes about the claim.')).toContain(
+      'Maria de los Reyes'
+    );
+  });
+});

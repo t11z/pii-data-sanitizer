@@ -466,3 +466,52 @@ export const CITY_NAMES = new Set<string>([
 export function isCityName(lower: string): boolean {
   return CITY_NAMES.has(lower);
 }
+
+/**
+ * Toponym-generic prefixes that lead multi-word place names — "New York",
+ * "San Francisco", "Los Angeles", "Las Vegas", "Santa Monica", "Fort Worth",
+ * "Mount Vernon", "Lake Charles", "Cape Town", "Port Arthur", "Saint Louis".
+ *
+ * Why this is needed. Each half of such a place name is independently a
+ * dictionary name token ("new"/"york", "san"/"francisco" all sit in the
+ * ingested census lists), so the two-token chain in `detectors/names.ts` scores
+ * them as a confident PERSON. Nothing in the surface shape tells "New York"
+ * (place) from "Grace Hopper" (person); only the leading generic does. These
+ * words are overwhelmingly place constructors rather than person given-names,
+ * so when one opens a capitalized two-token chain with no title/role cue to
+ * vouch for a real individual, it is treated as a toponym and not anchored.
+ *
+ * Scope is deliberately narrow: the guard fires only on a chain-initial prefix
+ * that is directly followed by a capitalized continuation (the multi-word place
+ * shape). A lone "San"/"Fort"/… never emits on its own anyway, and a title
+ * ("Dr. New") still lets a genuine — if rare — person through. The trade-off
+ * (dropping an uncommon surname like "San Martín" when it opens a clause with
+ * no cue) mirrors the role-noun chain guard in `detectors/names.ts`. Stored
+ * lowercased.
+ */
+export const PLACE_PREFIXES = new Set<string>([
+  'new',
+  'san',
+  'santa',
+  'santo',
+  'los',
+  'las',
+  'fort',
+  'saint',
+  'mount',
+  'lake',
+  'cape',
+  'port',
+  // Spanish/Romance articles that lead place names ("El Paso", "La Paz",
+  // "El Salvador", "Las Cruces"). These are also particles (context/particles.ts),
+  // but as a chain-INITIAL token or the FIRST particle after a name they open a
+  // toponym; a genuine particle surname uses them non-initially ("de la Cruz",
+  // "de los Santos"), where the guards in detectors/names.ts leave them intact.
+  'la',
+  'el',
+]);
+
+/** Membership test for one already-lowercased token. */
+export function isPlacePrefix(lower: string): boolean {
+  return PLACE_PREFIXES.has(lower);
+}
