@@ -3413,5 +3413,34 @@
         "text": "Krimshaw"
       }
     ]
+  },
+  {
+    "text": "I love New York in the spring.",
+    "entities": []
+  },
+  {
+    "text": "We relocated the office to San Francisco last year.",
+    "entities": []
+  },
+  {
+    "text": "Fort Worth and El Paso are both in Texas.",
+    "entities": []
+  },
+  {
+    "text": "Exploring New England this fall with the whole team.",
+    "entities": []
+  },
+  {
+    "text": "Loving Las Vegas and the Los Angeles weather equally.",
+    "entities": []
+  },
+  {
+    "text": "Dr. Sarah Thompson flew to Las Vegas for the summit.",
+    "entities": [
+      {
+        "type": "PERSON",
+        "text": "Sarah Thompson"
+      }
+    ]
   }
 ]

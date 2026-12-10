@@ -12,7 +12,7 @@ import {
 } from '../context/roleWords';
 import { isSentenceOpener } from '../context/sentenceOpeners';
 import { isLikelyAcronym } from '../context/acronyms';
-import { isCountryName, isCityName } from '../context/places';
+import { isCountryName, isCityName, isPlacePrefix } from '../context/places';
 import { scoreName } from '../scoring';
 import { latinFold } from '../latinFold';
 
@@ -424,6 +424,24 @@ function nameContinuation(tokens: Token[], i: number, text: string): boolean {
   // shape), not a corroborating second name part — never let it rescue an
   // otherwise-weak ext-tier sentence-start anchor.
   if (isLikelyAcronym(next.text)) return false;
+  // A toponym-generic prefix that itself leads into another capitalized token
+  // ("... New Zealand", "... San Francisco") is the head of a place name, not a
+  // corroborating surname. Without this a weak sentence-opener / ext-tier
+  // anchor is rescued by the place ("Visiting New Zealand", "Exploring San
+  // Francisco", "Touring New England") and the verb+place promotes as a PERSON.
+  // Scoped to the two-token toponym shape: a bare trailing "New"/"San" after a
+  // real given name is still a valid continuation. See context/places.ts.
+  if (isPlacePrefix(next.text.toLowerCase())) {
+    const after = tokens[j + 2];
+    if (
+      after &&
+      SINGLE_GAP.test(text.slice(next.end, after.start)) &&
+      isBicameralNameScript(after.script) &&
+      isCapitalized(after.text)
+    ) {
+      return false;
+    }
+  }
   return !isNonNameWord(next.text) && !isRoleWord(next.text) && !isTitle(next.text);
 }
 
@@ -465,6 +483,21 @@ function knownNameAfter(tokens: Token[], i: number, source: NameSource, text: st
   if (isNumberLabel(next, text)) return false;
   if (isLikelyAcronym(next.text)) return false;
   if (isNonNameWord(next.text) || isRoleWord(next.text) || isTitle(next.text)) return false;
+  // A place-prefix corroborator that leads a toponym ("Exploring San Francisco",
+  // "Visiting New Zealand") is the head of a place name, not a surname that
+  // vouches for the unknown-cap anchor. Same toponym-shape scope as the sibling
+  // guard in nameContinuation — see context/places.ts.
+  if (isPlacePrefix(next.text.toLowerCase())) {
+    const after = tokens[j + 2];
+    if (
+      after &&
+      SINGLE_GAP.test(text.slice(next.end, after.start)) &&
+      isBicameralNameScript(after.script) &&
+      isCapitalized(after.text)
+    ) {
+      return false;
+    }
+  }
   if (!anyHit(source, next)) return false;
   if (tierOf(source, next) !== 'ext') return false;
   if (isAmbiguousWord(next.text.toLowerCase())) return false;
@@ -623,6 +656,22 @@ function nameStart(
     ) {
       return null;
     }
+    // Toponym-generic prefix leading a capitalized two-token chain ("New York",
+    // "San Francisco", "Fort Worth"): both halves collide with DB name tokens,
+    // so the chain would otherwise score as a confident PERSON. These generics
+    // are place constructors, not person given-names, so without a title/role
+    // cue they do not anchor a name. Scoped by nameContinuation to the
+    // multi-word place shape — a lone prefix never reaches a span, and a title
+    // ("Dr. New") still lets a rare genuine person through. See
+    // context/places.ts (PLACE_PREFIXES) for the vocabulary and trade-off.
+    if (
+      !titleBefore &&
+      !roleBefore &&
+      isPlacePrefix(tok.text.toLowerCase()) &&
+      nameContinuation(tokens, i, text)
+    ) {
+      return null;
+    }
     if (titleBefore || dbHit) return { titleBefore, roleBefore, dbHit };
     // Role-only start: generalize beyond the DB, but never start on a structural
     // noun (e.g. "Customer Service") — that path needs a real multi-token name.
@@ -776,6 +825,14 @@ export function detectNames(text: string, source: NameSource, minConfidence: num
       const next = tokens[j + 1];
 
       if (isParticle(next.text)) {
+        // A place-article particle ("Las", "Los") directly after a name opens a
+        // toponym ("Loving Las Vegas", "Ana Los Angeles"), not a particle
+        // surname — unlike "de"/"van"/"von", these Spanish articles lead place
+        // names far more often than they continue a person. Stop the chain
+        // rather than absorb the place. ("de la"/"de los" surnames are
+        // unaffected: there the run begins with "de", not the article.) See
+        // context/places.ts (PLACE_PREFIXES).
+        if (isPlacePrefix(next.text.toLowerCase())) break;
         // Skip a *run* of one or more consecutive particles, then require a real
         // name token after the run. Multi-particle surnames are common — Spanish
         // "de la Cruz", Dutch "van der Berg" / "van den Heuvel", German "von der
@@ -827,6 +884,23 @@ export function detectNames(text: string, source: NameSource, minConfidence: num
         // continuation paths — see roleWords.ts.
         if (isNonNameWord(next.text)) break;
         if (adjoinsDigit(next, text)) break;
+        // Don't absorb a toponym-generic prefix that leads into another
+        // capitalized token ("Loving Las Vegas", "Ana San Diego"): "Las Vegas" /
+        // "San Diego" is a place name, not a continuation of the person, even
+        // though the prefix is a DB hit. Scoped to the two-token toponym shape so
+        // a bare trailing "San"/"New" after a real given name still extends. See
+        // context/places.ts.
+        if (isPlacePrefix(next.text.toLowerCase())) {
+          const after = tokens[j + 2];
+          if (
+            after &&
+            SINGLE_GAP.test(text.slice(next.end, after.start)) &&
+            isBicameralNameScript(after.script) &&
+            isCapitalized(after.text)
+          ) {
+            break;
+          }
+        }
         // Don't absorb a trailing "number" abbreviation ("Priya No. 4471") — the
         // label collides with an ext surname but is not a name part.
         if (isNumberLabel(next, text)) break;
