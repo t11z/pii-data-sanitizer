@@ -4,8 +4,10 @@ import type { Span } from '../../types';
 // false-positive rate low. A bare 12-hex run has no separators to key on and is
 // indistinguishable from a hash/digest fragment, so it is NOT matched on shape
 // alone — it is only claimed when an explicit "MAC" cue word precedes it (see
-// MAC_BARE_RE below). EUI-64 (8-group) MACs are excluded because they are valid
-// IPv6 addresses and would be ambiguous.
+// MAC_BARE_RE below). The 8-group colon EUI-64 form is excluded because it is a
+// valid IPv6 address literal and would be ambiguous; the 4-group `.`/`-` EUI-64
+// form (which can never be an IPv6 literal) is supported, but only behind a
+// hardware cue — see MAC_EUI64_RE.
 
 // Colon- or hyphen-separated, six 2-hex groups. The `\1` backreference forces a
 // single consistent separator, so a mixed run like `00:1A-2B:...` is rejected.
@@ -95,6 +97,36 @@ function isUncuedDecimalDot6(text: string, start: number, raw: string): boolean 
   return !DOT6_CUE_RE.test(text.slice(Math.max(0, start - DOT6_CUE_WINDOW), start));
 }
 
+// EUI-64 (64-bit) extended hardware addresses written as FOUR 4-hex groups
+// joined by a single consistent '.' or '-' — the 64-bit sibling of the 48-bit
+// three-group MAC_COMPACT_RE above. Extended addresses (802.15.4 / Zigbee /
+// Thread EUI-64, IPv6 interface identifiers) are routinely logged in this 4x4
+// grouping, and switch/NIC tooling emits them this way.
+//
+// Why this form is cue-gated while the 48-bit compact form is structural: a 4x4
+// hex run is NOT self-identifying. A 64-bit digest / firmware checksum printed
+// in the same grouping ("Firmware checksum ab12.cd34.ef56.7890") has the
+// identical shape — hex letters and all — and is no hardware id. The 48-bit
+// (12-hex) compact form is short and MAC-dominant enough to claim on shape; a
+// 64-bit (16-hex) run is not. So, exactly like the bare 12-hex and all-decimal
+// dot6 forms, it is claimed ONLY when a hardware-address cue (MAC / BSSID /
+// HWaddr / ether) sits in the short preceding window. The cue supplies the
+// precision pure structure cannot, while still generalizing to any EUI-64 value
+// rather than a memorized one.
+//
+// Colon is intentionally excluded (a 4-hextet colon run is a truncated IPv6
+// prefix); the '.'/'-' forms cover the logged notation. The '\1' backreference
+// forbids a mixed separator, and the trailing guard rejects a continuation (a
+// 5th `.hex`/`-hex` group) so a longer dotted/hyphenated hex run is never sliced
+// into a 4-group span. The leading guard forbids a preceding word char, '.',
+// '+' or '-' so the pattern never matches the tail of a longer run.
+const MAC_EUI64_RE =
+  /(?<![\w.+-])[0-9A-Fa-f]{4}([.-])(?:[0-9A-Fa-f]{4}\1){2}[0-9A-Fa-f]{4}(?![\w]|[.-][0-9A-Fa-f])/g;
+
+function hasMacCueBefore(text: string, start: number): boolean {
+  return DOT6_CUE_RE.test(text.slice(Math.max(0, start - DOT6_CUE_WINDOW), start));
+}
+
 // The broadcast MAC (all-`FF`) is a reserved sentinel that identifies no device,
 // so it carries no PII — it shows up in configs, docs, and network diagnostics
 // as a "send to everyone" placeholder, not as a hardware id. Reject it
@@ -106,21 +138,30 @@ function isUncuedDecimalDot6(text: string, start: number, raw: string): boolean 
 // real device identifiers, so suppressing them would trade a rare FP for
 // recall/precision regressions elsewhere.
 function isBroadcastMac(raw: string): boolean {
-  return /^f{12}$/.test(raw.replace(/[.:-]/g, '').toLowerCase());
+  // `^f+$` rather than `^f{12}$` so the all-`FF` sentinel is suppressed at any
+  // valid length — 12-hex MAC-48 and 16-hex EUI-64 alike. Only well-formed MAC
+  // shapes reach this guard, so the broader anchor stays equivalent for the
+  // 48-bit forms while also covering the EUI-64 broadcast.
+  return /^f+$/.test(raw.replace(/[.:-]/g, '').toLowerCase());
 }
 
 export function detectMacs(text: string): Span[] {
   const spans: Span[] = [];
-  for (const re of [MAC_SEP_RE, MAC_COMPACT_RE, MAC_DOT6_RE]) {
+  for (const re of [MAC_SEP_RE, MAC_COMPACT_RE, MAC_DOT6_RE, MAC_EUI64_RE]) {
     for (const match of text.matchAll(re)) {
       if (isBroadcastMac(match[0])) continue;
       if (re === MAC_DOT6_RE && isUncuedDecimalDot6(text, match.index, match[0])) continue;
+      // A 4x4 EUI-64 run is claimed only behind a hardware cue (see MAC_EUI64_RE):
+      // uncued it is indistinguishable from a 64-bit digest, so without the cue it
+      // is dropped. Confidence is a notch below the structural forms (0.85 vs 0.9)
+      // for leaning on the cue rather than pure shape.
+      if (re === MAC_EUI64_RE && !hasMacCueBefore(text, match.index)) continue;
       spans.push({
         start: match.index,
         end: match.index + match[0].length,
         type: 'MAC',
         text: match[0],
-        confidence: 0.9,
+        confidence: re === MAC_EUI64_RE ? 0.85 : 0.9,
         source: 'mac',
       });
     }

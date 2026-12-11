@@ -834,6 +834,32 @@
     "entities": []
   },
   {
+    "text": "Zigbee coordinator reported MAC b8c7-d6e5-f4a3-9281 at join.",
+    "entities": [
+      {
+        "type": "MAC",
+        "text": "b8c7-d6e5-f4a3-9281"
+      }
+    ]
+  },
+  {
+    "text": "BSSID 0a1b.2c3d.4e5f.6071 logged on the mesh uplink overnight.",
+    "entities": [
+      {
+        "type": "MAC",
+        "text": "0a1b.2c3d.4e5f.6071"
+      }
+    ]
+  },
+  {
+    "text": "Payload digest 1a2b-3c4d-5e6f-7081 stored for the nightly audit.",
+    "entities": []
+  },
+  {
+    "text": "Release hash 9f8e.7d6c.5b4a.3021 attached to the signed build.",
+    "entities": []
+  },
+  {
     "text": "The caller left the number +81-33-44-55-66-77 on the ticket.",
     "entities": [
       {

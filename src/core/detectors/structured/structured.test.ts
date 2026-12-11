@@ -1051,6 +1051,53 @@ describe('MAC detection', () => {
     // dot-grouped international phone a PHONE, mirroring the colon/hyphen form.
     expect(only('The caller left +81.33.44.55.66.77 now', 'MAC')).toHaveLength(0);
   });
+
+  // --- EUI-64 (64-bit) four-group extended address, gated by a hardware cue -------
+  // Held-out addresses (not the gap's 2a3b-4c5d-6e7f-aa11 literal): a four-group
+  // 4-hex run is a 64-bit extended address, but its shape is shared by a 64-bit
+  // digest, so it is claimed only when a hardware cue precedes it.
+  it('detects a hyphen-separated EUI-64 after a "MAC" cue', () => {
+    const spans = only('Zigbee coordinator reported MAC b8c7-d6e5-f4a3-9281 at join.', 'MAC');
+    expect(spans).toHaveLength(1);
+    expect(spans[0].text).toBe('b8c7-d6e5-f4a3-9281');
+  });
+
+  it('detects a dot-separated EUI-64 after a "BSSID" cue', () => {
+    const spans = only('BSSID 0a1b.2c3d.4e5f.6071 logged on the mesh uplink.', 'MAC');
+    expect(spans).toHaveLength(1);
+    expect(spans[0].text).toBe('0a1b.2c3d.4e5f.6071');
+  });
+
+  it('detects an all-decimal EUI-64 behind a hardware cue', () => {
+    // The cue carries the precision, so even an all-decimal four-group run (which
+    // would otherwise read as a reference number) is a MAC when a cue precedes it.
+    expect(only('HWaddr 1020-3040-5060-7080 bound', 'MAC')[0]?.text).toBe('1020-3040-5060-7080');
+  });
+
+  it('does not flag a four-group EUI-64-shaped run without a hardware cue', () => {
+    // The precision guard: the same shape under a checksum/digest cue stays a
+    // non-PII hex run — the only discriminator from a real address is the cue.
+    expect(only('Payload digest 1a2b-3c4d-5e6f-7081 stored for audit', 'MAC')).toHaveLength(0);
+    expect(only('Release hash 9f8e.7d6c.5b4a.3021 attached', 'MAC')).toHaveLength(0);
+  });
+
+  it('does not partial-match a longer run that follows a hardware cue', () => {
+    // A five-group run is not an EUI-64; the continuation guard rejects it rather
+    // than slice off the first four groups.
+    expect(only('MAC 1122.3344.5566.7788.99aa logged', 'MAC')).toHaveLength(0);
+    expect(only('MAC a1b2-c3d4-e5f6-0718-2938 logged', 'MAC')).toHaveLength(0);
+  });
+
+  it('does not read a colon four-group run (IPv6 prefix) as an EUI-64 MAC', () => {
+    // Colon is excluded: a 4-hextet colon run is a truncated IPv6 prefix, not a
+    // hardware address, even behind a cue.
+    expect(only('route via 2a3b:4c5d:6e7f:aa11 next hop', 'MAC')).toHaveLength(0);
+  });
+
+  it('rejects the EUI-64 broadcast sentinel even behind a cue', () => {
+    // All-FF at any length identifies no device, so it carries no PII.
+    expect(only('Broadcast MAC ffff-ffff-ffff-ffff flooded', 'MAC')).toHaveLength(0);
+  });
 });
 
 describe('phone detection', () => {
