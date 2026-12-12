@@ -353,6 +353,39 @@ describe('IBAN detection', () => {
     );
   });
 
+  it('cue-anchored path catches the "IBAN recipient: X" account-role template', () => {
+    // Support/banking templates label the receiving account with the role noun
+    // "recipient" ("IBAN recipient: IT89 …"). The "IBAN" acronym cue is present,
+    // so the mis-keyed/wrong-length rescue the acronym path exists for SHOULD
+    // fire — but before "recipient" joined the linker set it did not, because
+    // the interposed word broke the anchor. Each value below is held-out from
+    // the gap feed and mod-97/length-invalid (asserted) so ONLY the cue path can
+    // emit — across a wrong-length IT, a tweaked DE, and an unassigned CC —
+    // proving the connector generalizes across values and jurisdictions, not the
+    // specific number that triggered the gap.
+    expect(isValidIban('IT89 0300 2008 1627 3000 7891')).toBe(false); // 24 chars, IT=27
+    expect(isValidIban('DE00 1234 5678 9012 3456 78')).toBe(false);
+    expect(isValidIban('ZK00 1122 3344 5566 7788')).toBe(false);
+    expect(only('IBAN recipient: IT89 0300 2008 1627 3000 7891 confirmed.', 'IBAN')[0].text).toBe(
+      'IT89 0300 2008 1627 3000 7891'
+    );
+    expect(only('Transfer. IBAN recipient: DE00 1234 5678 9012 3456 78 ok.', 'IBAN')[0].text).toBe(
+      'DE00 1234 5678 9012 3456 78'
+    );
+    expect(
+      only('Refund IBAN recipient ZK00 1122 3344 5566 7788 per invoice.', 'IBAN')[0].text
+    ).toBe('ZK00 1122 3344 5566 7788');
+  });
+
+  it('"recipient" linker does not leak without an IBAN shape after it (precision)', () => {
+    // Precision guard for the added "recipient" linker: the shape gate stays
+    // load-bearing, so "IBAN recipient" followed by prose or a person name
+    // (never a 2-letter+2-digit+10–30-group run) must emit nothing.
+    expect(only('IBAN recipient confirmed the transfer was successful.', 'IBAN')).toHaveLength(0);
+    expect(only('IBAN recipient: pending verification by treasury.', 'IBAN')).toHaveLength(0);
+    expect(only('IBAN recipient: Maria Schmidt was notified by email.', 'IBAN')).toHaveLength(0);
+  });
+
   it('cue-anchored path admits # and = declaration separators', () => {
     // Real-world shorthand: "IBAN #X" (ticket-style ref) and "IBAN=X"
     // (form-field / URL-query style). The separator class extension must accept
