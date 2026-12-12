@@ -1823,6 +1823,41 @@ describe('passport detection (cue-gated)', () => {
   it('does not flag a bare hashtag after a passport cue', () => {
     expect(only('Passport office ticket #reopen soon.', 'PASSPORT')).toHaveLength(0);
   });
+
+  // Held-out values (absent from corpus/feed): a cue word is routinely printed as a
+  // parenthetical synonym, with the *inner* word lining up with the number —
+  // "Reisepass (Passnummer) <n>", "Ausweis (Passport) <n>", or the bare "(Passport)
+  // <n>". There the matching cue is immediately followed by a closing `)`, which the
+  // separator rejected, so the whole entry was silently dropped. These prove the
+  // separator now steps over the parenthetical tail for any value — a cue-shape fix,
+  // not a memorized number.
+  it('detects a passport number when the German cue is a parenthetical synonym', () => {
+    expect(
+      only('Reisepass (Passnummer) GB7654321 belongs to the traveler.', 'PASSPORT')[0].text
+    ).toBe('GB7654321');
+  });
+
+  it('detects a passport number when the English cue is a parenthetical synonym', () => {
+    expect(only('Ausweis (Passport) K9M2P7Q4 scanned at the gate.', 'PASSPORT')[0].text).toBe(
+      'K9M2P7Q4'
+    );
+  });
+
+  it('detects a passport number after a bare parenthetical cue', () => {
+    expect(only('(Passport) X4B8N1V6 verified.', 'PASSPORT')[0].text).toBe('X4B8N1V6');
+  });
+
+  it('detects a passport number when a parenthetical cue is also colon-separated', () => {
+    expect(only('Reisepass (Passnummer): DE9K2M7Q issued today.', 'PASSPORT')[0].text).toBe(
+      'DE9K2M7Q'
+    );
+  });
+
+  // Precision guard: the absorbed `)` still requires a following digit-bearing
+  // number — a parenthetical note followed by prose is not a passport number.
+  it('does not flag a parenthetical cue with no following number', () => {
+    expect(only('Reisepass (Passnummer) wurde nicht vorgelegt.', 'PASSPORT')).toHaveLength(0);
+  });
 });
 
 describe('date of birth detection (cue-gated)', () => {

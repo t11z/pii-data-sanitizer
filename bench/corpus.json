@@ -2560,6 +2560,37 @@
     "entities": []
   },
   {
+    "text": "Reisepass (Passnummer) GB7654321 wurde am Schalter geprüft.",
+    "entities": [
+      {
+        "type": "PASSPORT",
+        "text": "GB7654321"
+      }
+    ]
+  },
+  {
+    "text": "Ausweis (Passport) K9M2P7Q4 scanned at the border gate.",
+    "entities": [
+      {
+        "type": "PASSPORT",
+        "text": "K9M2P7Q4"
+      }
+    ]
+  },
+  {
+    "text": "Record updated: (Passport) X4B8N1V6 verified by the clerk.",
+    "entities": [
+      {
+        "type": "PASSPORT",
+        "text": "X4B8N1V6"
+      }
+    ]
+  },
+  {
+    "text": "Reisepass (Passnummer) wurde bis Freitag nicht nachgereicht.",
+    "entities": []
+  },
+  {
     "text": "Customer profile shows born 01-15-1995 on file.",
     "entities": [
       {
