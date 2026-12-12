@@ -110,7 +110,20 @@ const NUMBER = String.raw`((?:[A-Z]{2}-)?(?=[A-Z0-9]*\d)[A-Z0-9]{6,})\b`;
 // cannot match.
 // `#` also stays in the CUE connector set above, so the spaced "Passport #: X"
 // form that worked before keeps matching.
-const SEP = String.raw`(?:\s*[:#]\s*|\s+)`;
+//
+// A cue word is very often printed as a parenthetical synonym, with the *inner*
+// word being the one that lines up with the number: "Reisepass (Passnummer)
+// UK192837", "Ausweis (Passport) GB7654321", or the bare "(Passport) X1234567".
+// There the matching cue ("Passnummer"/"Passport") is immediately followed by a
+// closing `)`, which the whitespace/`:`/`#` separator rejected — so the whole
+// entry was silently dropped even though the cue and a digit-bearing number sit
+// right there. We let the separator optionally absorb a single leading `)` (the
+// tail of that parenthetical) before the real separator. It stays precision-safe:
+// the required cue and the digit-bearing uppercase NUMBER gate are unchanged, so
+// this only recovers the "<…> (<cue>) <number>" / "<cue>) <number>" class for any
+// value, never a bare token. The leading `(` of the parenthetical needs no
+// handling — it sits before the cue and is simply not part of the match.
+const SEP = String.raw`(?:\s*\)\s*)?(?:\s*[:#]\s*|\s+)`;
 const PASSPORT_RE = new RegExp(`${CUE}${SEP}${ISSUER}${NUMBER}`, 'g');
 
 export function detectPassports(text: string): Span[] {
