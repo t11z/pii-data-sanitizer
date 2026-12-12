@@ -3413,5 +3413,30 @@
         "text": "Krimshaw"
       }
     ]
+  },
+  {
+    "text": "We opened a second office in San Francisco last year.",
+    "entities": []
+  },
+  {
+    "text": "Our headquarters moved to New York in 2020.",
+    "entities": []
+  },
+  {
+    "text": "The onboarding call was routed to the Los Angeles team.",
+    "entities": []
+  },
+  {
+    "text": "She relocated to Hong Kong for the new role.",
+    "entities": []
+  },
+  {
+    "text": "José de San Martín approved the refund.",
+    "entities": [
+      {
+        "type": "PERSON",
+        "text": "José de San Martín"
+      }
+    ]
   }
 ]
