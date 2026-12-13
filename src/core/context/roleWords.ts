@@ -199,6 +199,21 @@ export const NON_NAME_WORDS = new Set<string>([
   'transaction',
   'statement',
   'receipt',
+  // Payment-instrument modifiers. "credit"/"debit"/"prepaid" are ext-tier surface
+  // tokens in the long-tail census data, so "Credit Card", "Debit Card", "Prepaid
+  // Card" chain into a two-token PERSON span (dbHits=2, parts>=2 → 0.95) even
+  // though the phrase names a payment method, not a person. Exactly the
+  // "manager"/"corp" ext-surname bug class above: guarding the modifier breaks the
+  // chain, and the trailing "Card" is left a lone ext token (0.4) that drops below
+  // threshold — while the real surname "Card" ("Orson Scott Card") stays
+  // detectable because "card" itself is NOT guarded. Deliberately EXCLUDED, same
+  // as the "Church"/"Street" exclusions: "card", "cash", "gift", "check", "wire",
+  // "master", "loan" — all genuine surnames on file ("Johnny Cash") that the
+  // engine must still catch. These three modifiers are essentially never personal
+  // surnames, so guarding them never drops a real person.
+  'credit',
+  'debit',
+  'prepaid',
   // Organization / venue designators. A known given name directly followed by one
   // of these ("Grace Hospital", "Kingston University", "Victoria College") is an
   // institution named after a person, not a person — but the DB hit on the given
