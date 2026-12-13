@@ -536,6 +536,56 @@ describe('company legal-entity designator is not absorbed as a surname', () => {
   });
 });
 
+describe('payment-instrument phrase is not read as a person', () => {
+  // "credit" and "card" are real ext-tier census surface tokens AND payment
+  // vocabulary, so "Credit Card" (both tokens ext) used to START a chain on the
+  // leading DB hit and extend into a two-token PERSON span (dbHits=2 → 0.95);
+  // "Debit Card" / "Prepaid Card" promoted via the backward unknown-cap anchor.
+  // Guarding the *modifiers* ("credit"/"debit"/"prepaid" — essentially never
+  // surnames) in NON_NAME_WORDS stops the structural noun from anchoring a chain,
+  // while "card"/"cash" stay detectable surnames (genuine census surnames —
+  // "Helena Card", "Johnny Cash" — so deliberately NOT guarded). Same ext-surname
+  // bug class as the "<Given> <RoleNoun>" and "<OrgStem> <Designator>" guards
+  // above, but on the chain-*start* side rather than the extension side.
+  //
+  // Phrasings here differ from the benchmark corpus cases, proving the guard
+  // generalizes past the two labelled strings. Uses the FULL committed DB so
+  // "credit"/"card" are genuine ext-tier hits (asserted at the end) — the guard,
+  // not absence from the dictionary, is what suppresses the span.
+  const fullSource = nameSourceFromBuildInputs();
+  const personsFull = (text: string) =>
+    detect(text, { nameSource: fullSource })
+      .filter((s) => s.type === 'PERSON')
+      .map((s) => s.text);
+
+  it('does not read "<Modifier> Card" as a person', () => {
+    expect(personsFull('Charge it to the Credit Card on file.')).toHaveLength(0);
+    expect(personsFull('He tapped a Debit Card at the terminal.')).toHaveLength(0);
+    expect(personsFull('Load the Prepaid Card before travel.')).toHaveLength(0);
+  });
+
+  it('keeps detecting a real person adjacent to the payment phrase', () => {
+    // The guard must only break the chain, never suppress a genuine neighbour.
+    expect(personsFull('Replacement Credit Card mailed to Rosa Meinhardt.')).toEqual([
+      'Rosa Meinhardt',
+    ]);
+  });
+
+  it('still detects "Card" / "Cash" as genuine surnames (guard is modifier-specific)', () => {
+    expect(personsFull('The claim was filed by Helena Card this morning.')).toContain(
+      'Helena Card'
+    );
+    expect(personsFull('An interview with Johnny Cash aired.')).toContain('Johnny Cash');
+  });
+
+  it('proves "credit"/"card" are genuine ext-tier DB hits (guard, not membership)', () => {
+    for (const w of ['credit', 'card']) {
+      const hit = fullSource.hasGiven(w, 'Latin') || fullSource.hasFamily(w, 'Latin');
+      expect(hit, `${w} should be in the committed DB`).toBe(true);
+    }
+  });
+});
+
 describe('organization-type descriptor is not absorbed as a surname', () => {
   // Sibling of the legal-entity designator guard above, for the *what-they-do*
   // org descriptors ("Systems", "Industries", "Technologies", …). These trail a

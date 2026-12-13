@@ -3413,5 +3413,26 @@
         "text": "Krimshaw"
       }
     ]
+  },
+  {
+    "text": "Payment was settled via Credit Card at the desk.",
+    "entities": []
+  },
+  {
+    "text": "The refund was issued to a Debit Card instead.",
+    "entities": []
+  },
+  {
+    "text": "She topped up the Prepaid Card online.",
+    "entities": []
+  },
+  {
+    "text": "The claim was filed by Helena Card this morning.",
+    "entities": [
+      {
+        "type": "PERSON",
+        "text": "Helena Card"
+      }
+    ]
   }
 ]

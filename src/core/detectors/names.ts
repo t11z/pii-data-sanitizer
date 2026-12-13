@@ -623,6 +623,24 @@ function nameStart(
     ) {
       return null;
     }
+    // An `ext`-tier DB hit that is a declared structural noun (NON_NAME_WORDS)
+    // must never START a chain on the DB hit alone — regardless of sentence
+    // position. Those tokens are "essentially never personal surnames" (see
+    // roleWords.ts), yet several ("credit", "gift", "card") sit in the long-tail
+    // ext data as surface tokens, so mid-sentence "via Credit Card" chained into
+    // a two-token PERSON span (dbHits=2 → 0.95). This mirrors the sentence-start
+    // ext guard just above and the role-only-start `!isNonNameWord` gate below: a
+    // title/role cue still licenses such a word (handled by the `titleBefore` /
+    // `roleBefore` branches), but a bare structural noun cannot anchor a person.
+    if (
+      dbHit &&
+      !titleBefore &&
+      !roleBefore &&
+      tierOf(source, tok) !== 'core' &&
+      isNonNameWord(tok.text)
+    ) {
+      return null;
+    }
     if (titleBefore || dbHit) return { titleBefore, roleBefore, dbHit };
     // Role-only start: generalize beyond the DB, but never start on a structural
     // noun (e.g. "Customer Service") — that path needs a real multi-token name.
