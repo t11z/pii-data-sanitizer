@@ -2535,6 +2535,49 @@ describe('AKA-in-parens frame ("<Name> (<Alias>)")', () => {
     }
   });
 
+  it('does not promote a multi-word country name on the main path', () => {
+    // A multi-token country ("Saudi Arabia", "South Korea") reads as an ordinary
+    // capitalized given+family chain and promotes on the MAIN path — the
+    // single-token COUNTRY_NAMES guard above only covers the AKA-in-parens slot,
+    // so it never saw these. The COUNTRY_PHRASES guard drops the whole span when
+    // its full text is exactly a known multi-word country, on every path:
+    // bracketed nationality note, bare prose, or a run of them. The leading real
+    // name still detects.
+    expect(personsFull('Support ticket from Jane Doe (Saudi Arabia) about billing.')).toEqual([
+      'Jane Doe',
+    ]);
+    expect(personsFull('Dr. Ingrid Bergman (Dominican Republic) called support.')).toEqual([
+      'Ingrid Bergman',
+    ]);
+    expect(personsFull('Routed via South Korea and New Zealand offices.')).toEqual([]);
+    expect(personsFull('Escalation reached the Equatorial Guinea datacenter.')).toEqual([]);
+    expect(personsFull('Customer relocated to Vatican City last week.')).toEqual([]);
+    expect(personsFull('Agent in Costa Rica escalated the United Arab Emirates outage.')).toEqual(
+      []
+    );
+  });
+
+  it('proves the multi-word country tokens are held out (absent from the full DB)', () => {
+    // "Dominican Republic", "Equatorial Guinea" and "Vatican City" have BOTH
+    // tokens absent from the committed DB, so before the fix they promoted
+    // purely via the unknown-capitalization heuristic — not dictionary
+    // membership. The guard, keyed on the complete phrase, is what suppresses
+    // them, so it generalizes to multi-word countries the corpus never carries.
+    for (const word of ['dominican', 'republic', 'equatorial', 'guinea', 'vatican', 'city']) {
+      expect(fullSource.hasGiven(word, 'Latin'), `${word} should be out-of-DB`).toBe(false);
+      expect(fullSource.hasFamily(word, 'Latin'), `${word} should be out-of-DB`).toBe(false);
+    }
+  });
+
+  it('still fires on a real name that merely shares a token with a country phrase', () => {
+    // Precision guard: the block is keyed on the COMPLETE phrase, never a
+    // component token, so a real person whose given/family coincides with one
+    // country word ("Costa", "Verde", "Rico") is untouched — only the exact
+    // country phrase ("Costa Rica", "Cape Verde", "Puerto Rico") is dropped.
+    expect(personsFull('Escalation from Maria Costa about the refund.')).toContain('Maria Costa');
+    expect(personsFull('Engineer Daniel Verde reviewed the logs.')).toContain('Daniel Verde');
+  });
+
   it('does not fire on a city name in parens (location annotation)', () => {
     // `<Name> (<City>)` is a where-they-are note, not a nickname — the
     // sub-national analogue of the country guard. Only a few cities ("Berlin")

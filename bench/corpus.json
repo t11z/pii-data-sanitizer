@@ -3413,5 +3413,35 @@
         "text": "Krimshaw"
       }
     ]
+  },
+  {
+    "text": "Support ticket from Jane Doe (Saudi Arabia) about the outage.",
+    "entities": [
+      {
+        "type": "PERSON",
+        "text": "Jane Doe"
+      }
+    ]
+  },
+  {
+    "text": "Routed through our United Arab Emirates datacenter overnight.",
+    "entities": []
+  },
+  {
+    "text": "Agent in Costa Rica escalated the New Zealand outage.",
+    "entities": []
+  },
+  {
+    "text": "Escalation reached the Equatorial Guinea datacenter.",
+    "entities": []
+  },
+  {
+    "text": "Escalation from Maria Costa about the refund.",
+    "entities": [
+      {
+        "type": "PERSON",
+        "text": "Maria Costa"
+      }
+    ]
   }
 ]
