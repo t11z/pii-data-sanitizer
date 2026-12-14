@@ -12,7 +12,7 @@ import {
 } from '../context/roleWords';
 import { isSentenceOpener } from '../context/sentenceOpeners';
 import { isLikelyAcronym } from '../context/acronyms';
-import { isCountryName, isCityName } from '../context/places';
+import { isCountryName, isCityName, isCountryPhrase } from '../context/places';
 import { scoreName } from '../scoring';
 import { latinFold } from '../latinFold';
 
@@ -875,12 +875,19 @@ export function detectNames(text: string, source: NameSource, minConfidence: num
     });
 
     let nextStart = j + 1;
-    if (confidence >= minConfidence) {
+    const spanText = text.slice(spanStart, spanEnd);
+    // Drop a candidate whose full text is a multi-word country name. These
+    // ("Saudi Arabia", "South Korea", "United Arab Emirates") read as an
+    // ordinary capitalized given+family chain and promote on the main path —
+    // the single-token COUNTRY_NAMES guard only covers the AKA-in-parens slot.
+    // Keyed on the complete phrase, so a real name sharing a token ("Maria
+    // Costa") is unaffected. See context/places.ts (COUNTRY_PHRASES).
+    if (confidence >= minConfidence && !isCountryPhrase(spanText)) {
       spans.push({
         start: spanStart,
         end: spanEnd,
         type: 'PERSON',
-        text: text.slice(spanStart, spanEnd),
+        text: spanText,
         confidence,
         source: 'names',
       });

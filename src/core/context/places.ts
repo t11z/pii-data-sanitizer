@@ -466,3 +466,70 @@ export const CITY_NAMES = new Set<string>([
 export function isCityName(lower: string): boolean {
   return CITY_NAMES.has(lower);
 }
+
+/**
+ * Multi-word sovereign-state names whose tokens are ALL Cap-initial with no
+ * lower-case connector ("Saudi Arabia", "South Korea", "United Arab Emirates").
+ * The single-token COUNTRY_NAMES guard only fires inside the AKA-in-parens
+ * frame, but a multi-token country reads to the name detector as an ordinary
+ * capitalized given+family (or three-part) chain and promotes on the *main*
+ * path — "Support ticket … (Saudi Arabia).", "Routed via South Korea and New
+ * Zealand offices." — entirely on the unknown-capitalization heuristic, since
+ * none of these tokens is in the name DB. So the AKA-only guard never sees them.
+ *
+ * This set lets the name detector drop a whole PERSON span whose full text is
+ * exactly one of these phrases, closing the multi-word country class on every
+ * path. It is keyed on the complete phrase, never a component token, so a real
+ * name that merely *shares* a token ("Maria Costa", "Salvador Dalí", a given
+ * name "Saudi") is untouched — only the exact country phrase matches.
+ *
+ * Why a list, not a rule: identical to COUNTRY_NAMES / CITY_NAMES — surface
+ * shape cannot separate "Saudi Arabia" (place) from a two-token personal name,
+ * so the geographic sense is recognisable only by vocabulary. Closed,
+ * public-domain set; generalises to every `<multi-word country>` the corpus has
+ * never carried. Connector-bearing names ("Trinidad and Tobago", "Bosnia and
+ * Herzegovina") are intentionally omitted: the lower-case "and" breaks the
+ * capitalized chain, so they never promote as one PERSON span in the first
+ * place. Stored lower-cased with single-space separators.
+ */
+export const COUNTRY_PHRASES = new Set<string>([
+  'saudi arabia',
+  'south korea',
+  'north korea',
+  'south africa',
+  'south sudan',
+  'new zealand',
+  'sri lanka',
+  'united states',
+  'united kingdom',
+  'united arab emirates',
+  'costa rica',
+  'puerto rico',
+  'el salvador',
+  'san marino',
+  'hong kong',
+  'czech republic',
+  'dominican republic',
+  'cape verde',
+  'ivory coast',
+  'burkina faso',
+  'papua new guinea',
+  'sierra leone',
+  'marshall islands',
+  'solomon islands',
+  'equatorial guinea',
+  'north macedonia',
+  'vatican city',
+  'new caledonia',
+  'western sahara',
+  'east timor',
+]);
+
+/**
+ * True when `text` is exactly a known multi-word country phrase. The caller
+ * passes a candidate PERSON span's full text; we lower-case and collapse
+ * internal whitespace so the single-space keys match any real spacing.
+ */
+export function isCountryPhrase(text: string): boolean {
+  return COUNTRY_PHRASES.has(text.trim().replace(/\s+/g, ' ').toLowerCase());
+}
