@@ -37,11 +37,11 @@ jobs:
     steps:
       # workflow_dispatch builds the dispatched ref (its tag may not exist yet);
       # workflow_call builds the release tag (github.ref is then refs/heads/main).
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || inputs.tag || github.ref }}
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 20
           cache: npm
