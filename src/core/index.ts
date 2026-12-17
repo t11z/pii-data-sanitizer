@@ -13,6 +13,7 @@ import { detectPassports } from './detectors/structured/passport';
 import { detectDatesOfBirth } from './detectors/structured/dateOfBirth';
 import { detectNames } from './detectors/names';
 import { detectNamesInUrls } from './detectors/structured/urlNames';
+import { detectNamesByBirthAppositive } from './identity/birthAppositive';
 import { deriveNamesFromEmail, deriveNamesFromAdjacentEmails } from './identity/emailNames';
 import { detectNameVariants } from './identity/nameVariants';
 import { withDerivedNames } from './identity/augmentedSource';
@@ -80,6 +81,15 @@ export function detect(text: string, options: DetectOptions = {}): Span[] {
     // Names embedded in URL paths ("https://host/meet/joost.vandenberg"), found by
     // a conservative DB-gated scan that requires two corroborating name parts.
     spans.push(...detectNamesInUrls(normalized, nameSource));
+
+    // Birth-date appositive anchor: a Title-Case run immediately before a
+    // parenthetical date of birth ("Per Eriksen (DOB: 1991-09-03)") is a person
+    // regardless of dictionary membership. Anchored on the DATE_OF_BIRTH spans
+    // (reuse the ones already detected, or re-run the DOB detector when that type
+    // was not requested), so the explicit birth cue carries the precision.
+    const dobSpans = spans.filter((s) => s.type === 'DATE_OF_BIRTH');
+    const sourceDob = dobSpans.length > 0 ? dobSpans : detectDatesOfBirth(normalized);
+    spans.push(...detectNamesByBirthAppositive(normalized, sourceDob));
   }
 
   // Externally-produced spans (e.g. the optional LLM second layer). Filtered by

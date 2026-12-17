@@ -3413,5 +3413,44 @@
         "text": "Krimshaw"
       }
     ]
+  },
+  {
+    "text": "Zephyrine Vellamont (DOB: 1991-09-03) reported the gateway outage.",
+    "entities": [
+      {
+        "type": "PERSON",
+        "text": "Zephyrine Vellamont"
+      },
+      {
+        "type": "DATE_OF_BIRTH",
+        "text": "1991-09-03"
+      }
+    ]
+  },
+  {
+    "text": "Per Vellamont (born 03/14/1985) filed the ticket.",
+    "entities": [
+      {
+        "type": "PERSON",
+        "text": "Per Vellamont"
+      },
+      {
+        "type": "DATE_OF_BIRTH",
+        "text": "03/14/1985"
+      }
+    ]
+  },
+  {
+    "text": "Customer Service (DOB: 1990-05-05) replied to the case.",
+    "entities": [
+      {
+        "type": "DATE_OF_BIRTH",
+        "text": "1990-05-05"
+      }
+    ]
+  },
+  {
+    "text": "Nyquister Brexwallow (ref 1991-09-03) shipped the unit.",
+    "entities": []
   }
 ]
