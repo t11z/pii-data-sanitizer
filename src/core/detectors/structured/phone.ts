@@ -78,6 +78,27 @@ export function isCompactDateRef(candidate: string): boolean {
   return year >= 1900 && year <= 2099 && month >= 1 && month <= 12 && day >= 1 && day <= 31;
 }
 
+// A dotted software version / build number ("10.0.19041.1", "5.15.0.1004",
+// "120.0.6099.109"). The candidate is dots-only (no '+', space, hyphen, or
+// paren — those shapes are handled by the other guards) and carries a
+// single-digit group somewhere other than the leading position. Real dotted
+// phone numbers never do: North-American dotted grouping is 3-3-4 and European
+// dotted grouping is 2-digit pairs, so a genuine phone's only possible
+// single-digit group is a leading country code ("1.800.555.0199"). An interior
+// or trailing ".0"/".1" group is the signature of a version/build string. The
+// three-group floor keeps the guard off any short run that could not be a
+// version (and such runs carry too few digits to reach here regardless). Dotted
+// quads are handled upstream — valid ones by the IP detector, out-of-range ones
+// by {@link isNearMissIpv4} — so this only fires on version shapes those miss
+// (e.g. a group longer than three digits, like "19041").
+const DOTTED_ONLY = /^\d+(?:\.\d+)+$/;
+export function isDottedVersion(candidate: string): boolean {
+  if (!DOTTED_ONLY.test(candidate)) return false;
+  const groups = candidate.split('.');
+  if (groups.length < 3) return false;
+  return groups.slice(1).some((g) => g.length === 1);
+}
+
 // Closed-class phone-cue words that unambiguously introduce a phone number in
 // support / business prose. Used as one leg of the paren-wrapped bare-run
 // signal below — a bare 10–15-digit number in balanced parens is only accepted
@@ -208,6 +229,9 @@ export function detectPhones(text: string): Span[] {
     if (isNearMissIpv4(trimmed)) continue;
     // Skip compact "YYYYMMDD-NNN" date-prefixed references (ticket / case IDs).
     if (isCompactDateRef(trimmed)) continue;
+    // Skip dotted software version / build numbers ("10.0.19041.1") — a dots-only
+    // run with a non-leading single-digit group is a version string, not a phone.
+    if (isDottedVersion(trimmed)) continue;
     // Skip digit runs embedded in an alphanumeric identifier (order/ticket/
     // invoice/serial numbers like "ORD-2025-001847-X") — not phone numbers.
     if (fusedToLetters(text, start, end)) continue;

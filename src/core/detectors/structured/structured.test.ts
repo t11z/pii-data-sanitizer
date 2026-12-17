@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { detect } from '../../index';
 import { isValidIban, hasRegisteredIbanStructure } from './iban';
 import { isValidLuhn } from './creditCard';
-import { isCompactDateRef } from './phone';
+import { isCompactDateRef, isDottedVersion } from './phone';
 
 const only = (text: string, type: string) => detect(text).filter((s) => s.type === type);
 
@@ -1372,6 +1372,31 @@ describe('phone detection', () => {
     // (last group is 4 digits), so the shape does not collide with IPv4.
     expect(only('Contact support at 555.123.4567 for help.', 'PHONE')[0].text).toBe('555.123.4567');
     expect(only('Reach the desk at 212.867.5309 today.', 'PHONE')[0].text).toBe('212.867.5309');
+  });
+
+  it('does not flag a dotted software version / build number as a phone', () => {
+    // A dots-only run with a non-leading single-digit group ("10.0.19041.1") is a
+    // version/build string, not a phone: these slipped past the near-miss-IPv4
+    // guard because a group can exceed three digits ("19041", "6099"). Held-out
+    // build strings — the single-digit group in a different position each time —
+    // prove the guard is structural, not a memorized case.
+    expect(only('Rolled out build 10.0.19041.1 to the fleet.', 'PHONE')).toHaveLength(0);
+    expect(only('Chrome updated to 120.0.6099.109 overnight.', 'PHONE')).toHaveLength(0);
+    expect(only('Kernel 5.15.0.1004 is now live.', 'PHONE')).toHaveLength(0);
+    expect(isDottedVersion('10.0.19041.1')).toBe(true);
+    expect(isDottedVersion('120.0.6099.109')).toBe(true);
+  });
+
+  it('still detects a dotted phone with a leading country-code group', () => {
+    // Precision guard for the version reject: the one legitimate single-digit
+    // group in a dotted phone is a leading country code ("1" for NANP). It sits
+    // first, so the version guard — which keys on a *non-leading* single-digit
+    // group — must leave the number alone.
+    expect(only('Call the toll-free line 1.800.555.0199 anytime.', 'PHONE')[0].text).toBe(
+      '1.800.555.0199'
+    );
+    expect(isDottedVersion('1.800.555.0199')).toBe(false);
+    expect(isDottedVersion('555.123.4567')).toBe(false);
   });
 });
 
