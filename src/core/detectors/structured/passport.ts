@@ -2,7 +2,8 @@ import type { Span } from '../../types';
 
 // Passport numbers have no universal checksum and vary by country, so a bare
 // alphanumeric token can't be claimed as one. We require an explicit "passport"
-// (or German "Reisepass"/"Passnummer") cue, then take the following uppercase
+// cue — in any of its common languages/variant spellings, or the German detached
+// label "Passnummer" (see CUE below) — then take the following uppercase
 // alphanumeric token that contains at least one digit and is 6–14 characters long.
 //
 // The upper bound is 14, not 9 or 12: the ICAO MRZ document-number field maxes at
@@ -78,7 +79,24 @@ const DOC_NOUN = String.raw`(?:\s+(?:[Dd]ocument|[Dd]oc\.?|[Dd]okument|[Dd]ok\.?
 // order is irrelevant. The digit-bearing uppercase NUMBER gate below is
 // unchanged, so this only covers the detached-German-label class without
 // loosening precision.
-const CUE = String.raw`(?:[Pp]assport|[Rr]eisepass|[Pp]assnummer)${DOC_NOUN}(?:\s*-?\s*(?:[Nn]umber|[Nn]ummer|[Nn]um\.?|[Nn]o\.?|[Nn]r\.?|[Rr]eference|[Rr]ef\.?|[Cc]ode|[Ii][Dd]|#|[Dd]ocument))?`;
+//
+// The base-word group is the cross-language set of the noun "passport" (plus the
+// German detached label "Passnummer"). The TAC corpus is multilingual, and the
+// word "passport" is the cue regardless of which language — or variant spelling —
+// a support agent typed it in, so an English/German-only list left a whole class of
+// numbers undetected despite an unmistakable cue:
+//   - French `passeport`, Spanish `pasaporte`, Italian `passaporto`,
+//     Portuguese `passaporte`, Dutch `paspoort`, Polish `paszport`,
+//     Turkish/Romanian(ascii) `pasaport`.
+//   - `paspor`/`pasport` — Indonesian `paspor` and the Latin transliteration of
+//     Slavic *паспорт* (and the common one-s misspelling).
+//   - `reise?pass` — German *Reisepass* with the Fugen-e optional, so the routine
+//     *Reispass* variant is covered without a separate literal.
+// This is purely a context-cue expansion: the required separator and the strict
+// digit-bearing, uppercase 6–14-char NUMBER gate below are untouched, so each new
+// cue generalizes over *any* passport number while a cue not followed by a real
+// number ("Pasport please", "passenger", "Passepartout") still cannot match.
+const CUE = String.raw`(?:[Pp]assport|[Pp]assaport[eo]|[Pp]asaporte?|[Pp]asseport|[Pp]aspoort|[Pp]aszport|[Pp]asport?|[Rr]eise?pass|[Pp]assnummer)${DOC_NOUN}(?:\s*-?\s*(?:[Nn]umber|[Nn]ummer|[Nn]um\.?|[Nn]o\.?|[Nn]r\.?|[Rr]eference|[Rr]ef\.?|[Cc]ode|[Ii][Dd]|#|[Dd]ocument))?`;
 // A passport number is very often printed with its two-letter issuing-country code in
 // front ("Passport IN K4759632", "Passnummer IR 98765432"). That code has no digit, so
 // the old regex — which only inspected the token immediately after the cue — matched the
