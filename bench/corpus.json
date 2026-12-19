@@ -3413,5 +3413,84 @@
         "text": "Krimshaw"
       }
     ]
+  },
+  {
+    "text": "Reispass ZT4K9M2B verified at the border crossing.",
+    "entities": [
+      {
+        "type": "PASSPORT",
+        "text": "ZT4K9M2B"
+      }
+    ]
+  },
+  {
+    "text": "Customer provided Pasport Nummer: VH6Q2L9N for the claim.",
+    "entities": [
+      {
+        "type": "PASSPORT",
+        "text": "VH6Q2L9N"
+      }
+    ]
+  },
+  {
+    "text": "Le passeport no. K5T8W3B6 a ete controle a la frontiere.",
+    "entities": [
+      {
+        "type": "PASSPORT",
+        "text": "K5T8W3B6"
+      }
+    ]
+  },
+  {
+    "text": "El pasaporte Z9Q4M7X2 fue verificado en el aeropuerto.",
+    "entities": [
+      {
+        "type": "PASSPORT",
+        "text": "Z9Q4M7X2"
+      }
+    ]
+  },
+  {
+    "text": "Il passaporto N4R8V2M6 e stato verificato allo sportello.",
+    "entities": [
+      {
+        "type": "PASSPORT",
+        "text": "N4R8V2M6"
+      }
+    ]
+  },
+  {
+    "text": "Paspoort nummer H7N2Q9L4 is gecontroleerd door de agent.",
+    "entities": [
+      {
+        "type": "PASSPORT",
+        "text": "H7N2Q9L4"
+      }
+    ]
+  },
+  {
+    "text": "Paszport J3K9P2W7 zostal zweryfikowany przez agenta.",
+    "entities": [
+      {
+        "type": "PASSPORT",
+        "text": "J3K9P2W7"
+      }
+    ]
+  },
+  {
+    "text": "Passepartout framing order Q9Z4 was placed last week.",
+    "entities": []
+  },
+  {
+    "text": "The passenger boarded without delay this morning.",
+    "entities": []
+  },
+  {
+    "text": "Pasport please bring it tomorrow to the office.",
+    "entities": []
+  },
+  {
+    "text": "El pasaporte esta vencido desde el ano pasado.",
+    "entities": []
   }
 ]

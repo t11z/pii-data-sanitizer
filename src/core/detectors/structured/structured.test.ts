@@ -1823,6 +1823,63 @@ describe('passport detection (cue-gated)', () => {
   it('does not flag a bare hashtag after a passport cue', () => {
     expect(only('Passport office ticket #reopen soon.', 'PASSPORT')).toHaveLength(0);
   });
+
+  // --- Multilingual / variant-spelling cues (issue #337) ---------------------------
+  // The cue list was English/German-only; the TAC corpus is multilingual, so the word
+  // "passport" in another language — or a variant spelling of the German compound —
+  // left a well-formed number undetected despite an unmistakable cue. All values below
+  // are held-out (absent from the corpus/feed) and distinct from the gap values, so a
+  // pass proves the cue expansion generalizes over any passport number, not a memorized
+  // one. Precision is unchanged: the strict digit-bearing NUMBER gate still applies.
+  it('detects a passport number after a German elided-e "Reispass" variant cue', () => {
+    expect(only('Reispass ZT4K9M2B verified.', 'PASSPORT')[0].text).toBe('ZT4K9M2B');
+    // the canonical spelling keeps working
+    expect(only('Reisepass QX7N3P8W vorgelegt.', 'PASSPORT')[0].text).toBe('QX7N3P8W');
+  });
+
+  it('detects a passport number after a transliterated/one-s "Pasport" cue', () => {
+    expect(only('Pasport Nummer: VH6Q2L9N geprüft.', 'PASSPORT')[0].text).toBe('VH6Q2L9N');
+    expect(only('Paspor H8K3M7Q2 diverifikasi.', 'PASSPORT')[0].text).toBe('H8K3M7Q2');
+  });
+
+  it('detects a passport number after a French "passeport" cue', () => {
+    expect(only('Passeport no. K5T8W3B6 contrôlé.', 'PASSPORT')[0].text).toBe('K5T8W3B6');
+  });
+
+  it('detects a passport number after a Spanish "pasaporte" cue', () => {
+    expect(only('El pasaporte Z9Q4M7X2 fue verificado.', 'PASSPORT')[0].text).toBe('Z9Q4M7X2');
+  });
+
+  it('detects a passport number after an Italian "passaporto" cue', () => {
+    expect(only('Passaporto N4R8V2M6 verificato.', 'PASSPORT')[0].text).toBe('N4R8V2M6');
+  });
+
+  it('detects a passport number after a Portuguese "passaporte" cue', () => {
+    expect(only('Passaporte W3J7L1T9 confirmado.', 'PASSPORT')[0].text).toBe('W3J7L1T9');
+  });
+
+  it('detects a passport number after a Dutch "paspoort" cue', () => {
+    expect(only('Paspoort nummer H7N2Q9L4 gecontroleerd.', 'PASSPORT')[0].text).toBe('H7N2Q9L4');
+  });
+
+  it('detects a passport number after a Polish "paszport" cue', () => {
+    expect(only('Paszport J3K9P2W7 zweryfikowany.', 'PASSPORT')[0].text).toBe('J3K9P2W7');
+  });
+
+  it('detects a passport number after a Turkish "pasaport" cue', () => {
+    expect(only('Pasaport B6R2V8M4 onaylandı.', 'PASSPORT')[0].text).toBe('B6R2V8M4');
+  });
+
+  // Precision guards for the multilingual cues: an unrelated word that merely shares a
+  // prefix with a cue, or a cue with no following digit-bearing number, stays unclaimed.
+  it('does not flag "Passepartout" (shares the passeport prefix) as a passport cue', () => {
+    expect(only('Passepartout framing order Q9Z4 placed.', 'PASSPORT')).toHaveLength(0);
+  });
+
+  it('does not flag a multilingual cue with no following number', () => {
+    expect(only('Pasport please bring it tomorrow.', 'PASSPORT')).toHaveLength(0);
+    expect(only('El pasaporte está vencido.', 'PASSPORT')).toHaveLength(0);
+  });
 });
 
 describe('date of birth detection (cue-gated)', () => {
