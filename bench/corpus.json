@@ -3413,5 +3413,35 @@
         "text": "Krimshaw"
       }
     ]
+  },
+  {
+    "text": "Birth Geburtsdatum: 1986-12-25 confirmed.",
+    "entities": [
+      {
+        "type": "DATE_OF_BIRTH",
+        "text": "1986-12-25"
+      }
+    ]
+  },
+  {
+    "text": "Record Fecha: 1986-12-25 on file.",
+    "entities": []
+  },
+  {
+    "text": "Session Referenznummer: 44-20-1 attached.",
+    "entities": []
+  },
+  {
+    "text": "Matter Numerodeexpediente: 7788 logged.",
+    "entities": []
+  },
+  {
+    "text": "Customer Jean-Pierre Leclerc: escalated to tier 2.",
+    "entities": [
+      {
+        "type": "PERSON",
+        "text": "Jean-Pierre Leclerc"
+      }
+    ]
   }
 ]

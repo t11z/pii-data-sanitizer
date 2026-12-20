@@ -332,9 +332,21 @@ function labelsIdentifierValue(text: string, pos: number): boolean {
     j++;
     while (j < text.length && HORIZONTAL_WS.test(text[j])) j++;
   }
+  return isStructuredValueAt(text, j);
+}
+
+/**
+ * True when an ASCII alphanumeric/hyphen run starting at `pos` contains at
+ * least one digit — a date, id, or number (a "structured value"). The digit
+ * requirement is what distinguishes a labeled value ("1986-12-25", "L898902C3",
+ * "7788") from an ordinary following word ("called", "approved") or a plain
+ * name part ("Yong-Jin"). Shared by `labelsIdentifierValue` (the "No."/"Nr."
+ * number label) and `labelsColonValue` (the generalized colon field label).
+ */
+function isStructuredValueAt(text: string, pos: number): boolean {
   let hasDigit = false;
   let any = false;
-  for (; j < text.length; j++) {
+  for (let j = pos; j < text.length; j++) {
     const c = text.charCodeAt(j);
     if (c >= 48 && c <= 57) {
       hasDigit = true;
@@ -346,6 +358,31 @@ function labelsIdentifierValue(text: string, pos: number): boolean {
     }
   }
   return any && hasDigit;
+}
+
+/**
+ * The generalized sibling of `labelsIdentifierValue`: the text starting at `pos`
+ * (the end of a capitalized token) is an EXPLICIT `: <structured value>` field
+ * key — optional horizontal whitespace, a REQUIRED ':' separator, optional
+ * whitespace, then a digit-bearing alphanumeric/hyphen run. Support / KYC / CRM
+ * prose keys personal data this way ("Geburtsdatum: 1986-12-25", "Fecha: …",
+ * "DOB: …", "Reference: 7788"), and such a label word is frequently absent from
+ * the name DB yet gets swept into a two-token pseudo-name when a weak ext-tier
+ * anchor ("Birth", "Record") precedes it. Unlike `labelsIdentifierValue` the
+ * colon is MANDATORY here: a name merely followed by a number ("Bahar Mehrabad
+ * 4471", "John Smith 2024 case") must stay a name, and only an explicit label
+ * punctuation marks a key. The digit requirement keeps a label-cased word before
+ * ordinary prose ("Maria Schmidt: approved the refund") from matching. Purely
+ * structural, so it generalizes to every field label in any language — including
+ * ones the engine has never seen — without touching the dictionary.
+ */
+function labelsColonValue(text: string, pos: number): boolean {
+  let j = pos;
+  while (j < text.length && HORIZONTAL_WS.test(text[j])) j++;
+  if (text.charCodeAt(j) !== 58 /* ':' */) return false;
+  j++;
+  while (j < text.length && HORIZONTAL_WS.test(text[j])) j++;
+  return isStructuredValueAt(text, j);
 }
 // Whitespace plus an optional abbreviation dot, so "Dr. Smith" (the common form)
 // gets the title boost — not just "Dr Smith". Never spans a line break.
@@ -801,6 +838,10 @@ export function detectNames(text: string, source: NameSource, minConfidence: num
           if (isNonNameWord(after.text)) break;
           if (adjoinsDigit(after, text)) break;
           if (isNumberLabel(after, text)) break;
+          // Same out-of-DB colon-label guard as the direct-extension path below
+          // ("de la Fecha: 1986-…" is a field key, not a surname), gated on
+          // `!hit` so a DB surname after the particle run is unaffected.
+          if (!hit && labelsColonValue(text, after.end)) break;
           if (hit) {
             dbHits++;
             tiers.push(tierOf(source, after));
@@ -830,6 +871,13 @@ export function detectNames(text: string, source: NameSource, minConfidence: num
         // Don't absorb a trailing "number" abbreviation ("Priya No. 4471") — the
         // label collides with an ext surname but is not a name part.
         if (isNumberLabel(next, text)) break;
+        // Don't absorb an out-of-DB field label that introduces a structured
+        // value with an explicit colon ("Birth Geburtsdatum: 1986-12-25",
+        // "Record Fecha: 1986-…"): the label is a KEY, not a surname. Gated on
+        // `!hit` so a real DB surname that merely precedes a colon-value
+        // ("Agent Daniela Rossi: 1 ticket") keeps its dictionary vouching — see
+        // labelsColonValue.
+        if (!hit && labelsColonValue(text, next.end)) break;
         if (hit) {
           dbHits++;
           tiers.push(tierOf(source, next));

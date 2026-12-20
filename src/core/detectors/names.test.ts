@@ -735,6 +735,69 @@ describe('number-abbreviation label guard ("<Label> No./Nr./Nº <id>")', () => {
   });
 });
 
+describe('colon field-label guard ("<Label> <Key>: <value>")', () => {
+  // Support / KYC / CRM prose keys personal data with an explicit colon —
+  // "Geburtsdatum: 1986-12-25", "Fecha: …", "DOB: …". The label word is often
+  // absent from the name DB, but a weak ext-tier anchor directly before it
+  // ("Birth", "Record", "Session") started a chain and absorbed the label as a
+  // second name part, emitting a false two-token PERSON span ("Birth
+  // Geburtsdatum"). The fix recognises the "<Key>: <structured value>" shape
+  // structurally — an out-of-DB capitalized token that introduces a digit-
+  // bearing value via an explicit ':' is a FIELD KEY, not a surname — never by
+  // dictionary membership. See labelsColonValue.
+  const fullSource = nameSourceFromBuildInputs();
+  const personsFull = (text: string) =>
+    detect(text, { nameSource: fullSource })
+      .filter((s) => s.type === 'PERSON')
+      .map((s) => s.text);
+
+  it('does not read an out-of-DB "<Key>: <value>" field label as a name part', () => {
+    // The exact gap cases plus held-out label words (all absent from the DB)
+    // behind held-out ext-tier anchors prove the guard generalizes beyond the
+    // two cases that surfaced it — the colon-value shape does the work, not any
+    // specific label or anchor.
+    expect(personsFull('Birth Geburtsdatum: 1986-12-25 confirmed.')).toHaveLength(0);
+    expect(personsFull('Record Fecha: 1986-12-25 on file.')).toHaveLength(0);
+    expect(personsFull('Session Geboortedatum: 1992-03-14 recorded.')).toHaveLength(0);
+    expect(personsFull('Matter Fodselsdato: 1975-08-22 noted.')).toHaveLength(0);
+    expect(personsFull('Reason Datumtelaka: 2001-11-09 logged.')).toHaveLength(0);
+  });
+
+  it('keeps a real DB surname that merely precedes a colon-value (!hit gate)', () => {
+    // "Rossi" is a core-tier surname: a following "<name>: <number>" must NOT
+    // demote it to a field label, so the chain survives.
+    expect(personsFull('Agent Daniela Rossi: 1 ticket resolved today.').some((p) => p.includes('Rossi'))).toBe(true);
+  });
+
+  it('keeps a name followed by a bare number (colon is mandatory)', () => {
+    // No ':' → not a field key. A held-out OOV surname ("Mehrabad") followed by
+    // a plain identifier must stay a name, and a DB surname likewise.
+    expect(personsFull('Report by Bahar Mehrabad 4471 is open.')).toContain('Bahar Mehrabad');
+    expect(personsFull('Contact Daniela Rossi 4471 today.')).toContain('Daniela Rossi');
+  });
+
+  it('keeps a name before a colon that introduces prose (digit value required)', () => {
+    // The colon value is an ordinary word, not a structured value, so the guard
+    // leaves the chain alone.
+    expect(personsFull('Customer Jean-Pierre Leclerc: escalated to tier 2.')).toContain(
+      'Jean-Pierre Leclerc'
+    );
+  });
+
+  it('proves the label words are absent from the DB and anchors are ext-tier', () => {
+    // Structural, not vocabulary: the label words are NOT in the committed
+    // dictionary, and the anchors are ordinary ext-tier collisions — so the only
+    // thing suppressing the span is the colon-value shape.
+    for (const w of ['geburtsdatum', 'fecha', 'geboortedatum', 'fodselsdato', 'datumtelaka']) {
+      expect(fullSource.hasGiven(w, 'Latin'), `${w} should be out-of-DB`).toBe(false);
+      expect(fullSource.hasFamily(w, 'Latin'), `${w} should be out-of-DB`).toBe(false);
+    }
+    for (const w of ['birth', 'record', 'session', 'matter', 'reason']) {
+      expect(fullSource.matchTier(w, 'Latin'), `${w} should be ext`).toBe('ext');
+    }
+  });
+});
+
 describe('title/role cue that is really an identifier-letter fragment ("…X9M. Billing")', () => {
   // An alphanumeric identifier (passport, BIC, serial, model number) is split by
   // the tokenizer at every digit boundary, so its trailing letter becomes a
