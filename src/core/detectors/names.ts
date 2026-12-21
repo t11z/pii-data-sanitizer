@@ -174,7 +174,10 @@ function isCaselessNameScript(token: Token): boolean {
     token.script === 'Gurmukhi' ||
     // Thai is likewise caseless (no upper/lower distinction), so a bare DB hit
     // suffices, matching the Georgian/Indic treatment.
-    token.script === 'Thai'
+    token.script === 'Thai' ||
+    // Myanmar (Burmese) is caseless as well, so it follows the same bare-DB-hit
+    // path as Thai and the Indic scripts.
+    token.script === 'Myanmar'
   );
 }
 

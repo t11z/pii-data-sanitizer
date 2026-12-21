@@ -27,7 +27,21 @@ import { isNonNameWord } from '../../src/core/context/roleWords';
 import type { Script } from '../../src/core/types';
 import { romanizeHangul, asciiFold, SURNAME_OVERRIDES } from './romanize-hangul';
 
-const ENDPOINT = 'https://query.wikidata.org/sparql';
+// SPARQL endpoints over the same CC0 Wikidata data, tried in order. The primary
+// is the official WDQS; QLever (a public Wikidata SPARQL mirror, also serving the
+// CC0 dump) is a fallback used when WDQS is throttling or temporarily refusing
+// queries (it periodically returns 403 "Suspected cause of WDQS instability").
+// QLever does not pre-register the standard Wikidata prefixes, so its queries are
+// sent with an explicit PREFIX preamble; WDQS ignores a redundant preamble.
+const WIKIDATA_PREFIXES = `PREFIX wd: <http://www.wikidata.org/entity/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+`;
+const ENDPOINTS: Array<{ url: string; prefixes: string }> = [
+  { url: 'https://query.wikidata.org/sparql', prefixes: '' },
+  { url: 'https://qlever.cs.uni-freiburg.de/api/wikidata', prefixes: WIKIDATA_PREFIXES },
+];
 const USER_AGENT = 'pii-data-sanitizer/0.1 (https://github.com/t11z/pii-data-sanitizer)';
 const LICENSE = 'Wikidata (CC0)';
 
@@ -69,6 +83,7 @@ const ARMENIAN_LANGS = ['hy'];
 const GEORGIAN_LANGS = ['ka'];
 const GURMUKHI_LANGS = ['pa'];
 const THAI_LANGS = ['th'];
+const MYANMAR_LANGS = ['my'];
 
 const NATIVE_LANGS = [
   ...CYRILLIC_LANGS,
@@ -88,6 +103,7 @@ const NATIVE_LANGS = [
   ...GEORGIAN_LANGS,
   ...GURMUKHI_LANGS,
   ...THAI_LANGS,
+  ...MYANMAR_LANGS,
 ];
 
 // Which script a label language predominantly yields. Used only by the scoped
@@ -111,6 +127,7 @@ const NATIVE_LANG_SCRIPT: Array<[readonly string[], Script]> = [
   [GEORGIAN_LANGS, 'Georgian'],
   [GURMUKHI_LANGS, 'Gurmukhi'],
   [THAI_LANGS, 'Thai'],
+  [MYANMAR_LANGS, 'Myanmar'],
 ];
 function langScript(lang: string): Script {
   for (const [langs, script] of NATIVE_LANG_SCRIPT) if (langs.includes(lang)) return script;
@@ -295,6 +312,13 @@ const HUMAN_BY_COUNTRY: Array<[string, string]> = [
   // English (en) labels feed the Latin pack as romanized forms.
   ['wd:Q869', 'th'],
   ['wd:Q869', 'en'], // Thailand
+  // Myanmar (Burmese): own-script, unicameral/caseless language (~33M speakers)
+  // previously entirely absent from the name database. Burmese (my) native labels
+  // are the primary lever; a bare DB hit suffices to detect them
+  // (isCaselessNameScript). English (en) labels feed the Latin pack as romanized
+  // forms (e.g. Aung, Thant) via the existing generic Latin harvest.
+  ['wd:Q836', 'my'],
+  ['wd:Q836', 'en'], // Myanmar
 ];
 
 const GIVEN_CLASSES = ['wd:Q202444', 'wd:Q12308941', 'wd:Q11879590', 'wd:Q3409032'];
@@ -322,6 +346,7 @@ const CAPS: Record<string, number> = {
   Georgian: 20000,
   Gurmukhi: 20000,
   Thai: 20000,
+  Myanmar: 20000,
 };
 
 // Romanized/ASCII-folded variants shorter than this are dropped: 2-letter
@@ -360,8 +385,16 @@ function sleep(ms: number): Promise<void> {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-async function query(sparql: string): Promise<string[]> {
-  const url = `${ENDPOINT}?query=${encodeURIComponent(sparql)}&format=json`;
+/** Runs one SPARQL query against a single endpoint, with a short retry on
+ * transient (429/5xx) responses. Returns the labels on success (possibly empty),
+ * or null on a hard failure (non-retryable HTTP error such as WDQS's 403
+ * throttle, or a network/timeout error) so the caller can fall through to the
+ * next endpoint. */
+async function queryEndpoint(
+  endpoint: { url: string; prefixes: string },
+  sparql: string
+): Promise<string[] | null> {
+  const url = `${endpoint.url}?query=${encodeURIComponent(endpoint.prefixes + sparql)}&format=json`;
   for (let attempt = 0; attempt < 2; attempt++) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 50_000);
@@ -375,8 +408,8 @@ async function query(sparql: string): Promise<string[]> {
         continue;
       }
       if (!res.ok) {
-        console.warn(`    HTTP ${res.status}`);
-        return [];
+        console.warn(`    HTTP ${res.status} from ${endpoint.url}`);
+        return null;
       }
       const json = (await res.json()) as {
         results: { bindings: Array<{ label: { value: string } }> };
@@ -387,11 +420,22 @@ async function query(sparql: string): Promise<string[]> {
         await sleep(2000);
         continue;
       }
-      console.warn(`    ${(err as Error).message}`);
-      return [];
+      console.warn(`    ${(err as Error).message} (${endpoint.url})`);
+      return null;
     } finally {
       clearTimeout(timer);
     }
+  }
+  return null;
+}
+
+/** Queries the endpoints in order, returning the first endpoint's result (a
+ * working endpoint's empty result is a real answer and is returned as-is);
+ * only a hard failure falls through to the next endpoint. */
+async function query(sparql: string): Promise<string[]> {
+  for (const endpoint of ENDPOINTS) {
+    const labels = await queryEndpoint(endpoint, sparql);
+    if (labels !== null) return labels;
   }
   return [];
 }
