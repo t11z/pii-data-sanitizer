@@ -43,6 +43,7 @@ export type Script =
   | 'Gurmukhi'
   | 'Oriya'
   | 'Thai'
+  | 'Myanmar'
   | 'Other';
 
 export interface Token {
