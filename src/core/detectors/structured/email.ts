@@ -8,8 +8,14 @@ import type { Span } from '../../types';
 // appear in their Punycode `xn--` ASCII form on the wire, and requiring the
 // last label to be ASCII letters is the precision anchor that keeps loose
 // "Café.München" sentence fragments after an `@` from matching.
+//
+// The apostrophe is RFC 5322 atext and appears in real mailboxes built from
+// Irish/Italian surnames (o'brien@…, d'angelo@…). It is allowed only BETWEEN
+// runs of other local-part characters — never leading, trailing, or doubled —
+// so a single-quote wrapping an address ('bob@x.com') is left out of the span
+// instead of being swallowed into it.
 const EMAIL_RE =
-  /[\p{L}0-9._%+-]+@[\p{L}0-9](?:[\p{L}0-9-]*[\p{L}0-9])?(?:\.[\p{L}0-9](?:[\p{L}0-9-]*[\p{L}0-9])?)*\.[a-zA-Z]{2,}/gu;
+  /[\p{L}0-9._%+-]+(?:'[\p{L}0-9._%+-]+)*@[\p{L}0-9](?:[\p{L}0-9-]*[\p{L}0-9])?(?:\.[\p{L}0-9](?:[\p{L}0-9-]*[\p{L}0-9])?)*\.[a-zA-Z]{2,}/gu;
 
 export function detectEmails(text: string): Span[] {
   const spans: Span[] = [];

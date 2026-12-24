@@ -22,6 +22,25 @@ describe('email detection', () => {
     expect(only('say @here now', 'EMAIL')).toHaveLength(0);
   });
 
+  it('keeps an internal apostrophe in the local part', () => {
+    // Held-out apostrophe addresses (not the reported o'brien): an Italian and
+    // an Irish surname mailbox. The apostrophe is valid atext, so truncating at
+    // it would leak the "d'" / "o'" prefix unsanitized. This proves the fix
+    // generalizes to any internal apostrophe, not one memorized local part.
+    expect(only("Email d'angelo@studio.it for the brief", 'EMAIL')[0].text).toBe(
+      "d'angelo@studio.it"
+    );
+    expect(only("Reach shaun.o'connor@firm.ie before five", 'EMAIL')[0].text).toBe(
+      "shaun.o'connor@firm.ie"
+    );
+  });
+
+  it('does not swallow a single-quote wrapping an address', () => {
+    // A leading/trailing apostrophe is excluded so quoting an address (common
+    // in CSV/JSON/prose) does not over-capture the quote into the span.
+    expect(only("Send to 'bob@example.com' today", 'EMAIL')[0].text).toBe('bob@example.com');
+  });
+
   it('captures a non-ASCII local part in full', () => {
     // Held-out Unicode local parts (not the gap's "søren"): German umlaut and
     // Spanish eñe. They match only because the local class is Unicode-aware, so
