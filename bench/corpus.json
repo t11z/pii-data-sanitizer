@@ -9,6 +9,15 @@
     ]
   },
   {
+    "text": "Escalate the ticket to sean.o'brien@support.ie right away.",
+    "entities": [
+      {
+        "type": "EMAIL",
+        "text": "sean.o'brien@support.ie"
+      }
+    ]
+  },
+  {
     "text": "Wire the funds to DE89 3704 0044 0532 0130 00 by Friday.",
     "entities": [
       {
