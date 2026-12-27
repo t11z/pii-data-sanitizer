@@ -2170,6 +2170,32 @@
     "entities": []
   },
   {
+    "text": "Wire the refund to GB82-WEST-1234-5698-7654-32 before noon.",
+    "entities": [
+      {
+        "type": "IBAN",
+        "text": "GB82-WEST-1234-5698-7654-32"
+      }
+    ]
+  },
+  {
+    "text": "Settlement IBAN ES9121-1234-67-1234567890 noted on the ticket.",
+    "entities": [
+      {
+        "type": "IBAN",
+        "text": "ES9121-1234-67-1234567890"
+      }
+    ]
+  },
+  {
+    "text": "License key AB12-3456-7890-1234-5678 was activated.",
+    "entities": []
+  },
+  {
+    "text": "Serial GB82-WEST-1234-5698-7654-31 printed on the box.",
+    "entities": []
+  },
+  {
     "text": "Customer complaint from Raj Kumar-Singh: invoice 2024.07.10-12 shows wrong amount.",
     "entities": [
       {
