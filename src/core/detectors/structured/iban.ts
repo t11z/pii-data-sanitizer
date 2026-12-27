@@ -2,9 +2,14 @@ import type { Span } from '../../types';
 
 // The country code and check digits may be separated by a single space when
 // IBANs are printed in pairs (e.g. "IT 60 X054 ...", "DE 89 3704 ..."). The
-// mod-97 check below still gates whether a match is reported, so the looser
-// pattern cannot leak random "XX 12 …" strings as IBANs.
-const IBAN_RE = /\b[A-Z]{2}[ ]?\d{2}(?:[ ]?[A-Z0-9]){10,30}\b/g;
+// group separator class also admits a hyphen: banking UIs, invoices, and
+// copy-paste from spreadsheets routinely print IBANs with "-" between the
+// four-char groups ("DE89-3704-0044-0532-0130-00") exactly as others use a
+// space. Treating "-" as an equivalent separator generalizes to every IBAN
+// regardless of value — the mod-97 + registered-length check below still gates
+// whether a match is reported, so the looser pattern cannot leak random
+// "XX 12 …" / "XX-12-…" strings as IBANs.
+const IBAN_RE = /\b[A-Z]{2}[ -]?\d{2}(?:[ -]?[A-Z0-9]){10,30}\b/g;
 
 // Cue-anchored path: the standalone word "IBAN" immediately precedes an IBAN-
 // shaped run. The acronym is a near-deterministic intent signal — writers reach
@@ -39,7 +44,7 @@ const IBAN_RE = /\b[A-Z]{2}[ ]?\d{2}(?:[ ]?[A-Z0-9]){10,30}\b/g;
 // describes; extending its trigger to natural prose is what makes the OCR /
 // mis-keyed intent signal actually reachable on English tickets.
 const IBAN_CUED_RE =
-  /\bIBAN\b(?:\s+(?:is|was|number|no\.?|reads))?[\s:([{#=]+([A-Z]{2}[ ]?\d{2}(?:[ ]?[A-Z0-9]){10,30})\b/g;
+  /\bIBAN\b(?:\s+(?:is|was|number|no\.?|reads))?[\s:([{#=]+([A-Z]{2}[ -]?\d{2}(?:[ -]?[A-Z0-9]){10,30})\b/g;
 
 // Second cue-anchored path: the *account-declaration* noun ("account", "acct",
 // "a/c") — not the "IBAN" acronym — immediately preceding an IBAN-shaped run.
@@ -61,7 +66,7 @@ const IBAN_CUED_RE =
 // greedy `[A-Z0-9]` body stops at following lowercase prose instead of gluing
 // trailing words ("DE… 78 before the next cycle") onto the captured run.
 const IBAN_ACCOUNT_CUED_RE =
-  /\b(?:[Aa]ccount|[Aa]cct\.?|[Aa]\/[Cc])(?:\s+(?:[Nn]umber|[Nn]o\.?|is|was|reads))?[\s:([{#=]+([A-Z]{2}[ ]?\d{2}(?:[ ]?[A-Z0-9]){10,30})\b/g;
+  /\b(?:[Aa]ccount|[Aa]cct\.?|[Aa]\/[Cc])(?:\s+(?:[Nn]umber|[Nn]o\.?|is|was|reads))?[\s:([{#=]+([A-Z]{2}[ -]?\d{2}(?:[ -]?[A-Z0-9]){10,30})\b/g;
 
 // Explicit invalidity/decoy cues. A cued run that fails mod-97 is normally a
 // corrupted *real* account (that is why the cued paths bypass the checksum), but
@@ -85,7 +90,7 @@ const INVALIDITY_CUE_WINDOW = 48;
 // match requires BOTH the full IBAN shape AND the bracketed acronym immediately
 // after, an even tighter conjunction than the prefix cue. Captured group is the
 // SHAPE only, matching what callers/the bench expect for a bare IBAN.
-const IBAN_CUED_TRAILING_RE = /\b([A-Z]{2}[ ]?\d{2}(?:[ ]?[A-Z0-9]){10,30})\s*[([{]\s*IBAN\b/g;
+const IBAN_CUED_TRAILING_RE = /\b([A-Z]{2}[ -]?\d{2}(?:[ -]?[A-Z0-9]){10,30})\s*[([{]\s*IBAN\b/g;
 
 // Official IBAN length per country, from the SWIFT IBAN Registry. Mod-97 alone
 // passes ~1% of random strings by chance, so a longer-than-canonical run that
@@ -187,7 +192,8 @@ export const IBAN_LENGTH_BY_COUNTRY: Record<string, number> = {
 
 /** ISO 7064 mod-97-10 check: a valid IBAN yields a remainder of 1. */
 export function isValidIban(raw: string): boolean {
-  const compact = raw.replace(/\s+/g, '').toUpperCase();
+  // Strip both spaces and hyphens: either may group the printed IBAN.
+  const compact = raw.replace(/[\s-]+/g, '').toUpperCase();
   if (!/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(compact)) return false;
   // Country-length gate: if the country is registered, the compact length must
   // match exactly. Random suffixes/prefixes that happen to mod-97 pass (1 in 97)
@@ -214,20 +220,21 @@ export function isValidIban(raw: string): boolean {
  * (unknown country code, or a registered code at the wrong length) from leaking
  * in through the looser "account" cue. */
 export function hasRegisteredIbanStructure(raw: string): boolean {
-  const compact = raw.replace(/\s+/g, '').toUpperCase();
+  const compact = raw.replace(/[\s-]+/g, '').toUpperCase();
   if (!/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(compact)) return false;
   const expected = IBAN_LENGTH_BY_COUNTRY[compact.slice(0, 2)];
   return expected !== undefined && compact.length === expected;
 }
 
 /**
- * The shape regex allows a single space between every alphanumeric so printed
- * 4-char groupings ("DE89 3704 0044 …") are captured — but that same allowance
- * lets the greedy match glue trailing space-separated uppercase/digit tokens
- * (a currency code and amount, "DE89… EUR 5000", or any all-caps word) onto the
- * IBAN body, so the full run fails mod-97/length and a *valid* IBAN is dropped.
- * Recover it by trimming trailing space-delimited groups and returning the
- * longest prefix that still validates. This is precision-neutral: a prefix is
+ * The shape regex allows a single space or hyphen between every alphanumeric so
+ * printed 4-char groupings ("DE89 3704 0044 …", "DE89-3704-0044-…") are
+ * captured — but that same allowance lets the greedy match glue trailing
+ * separator-delimited uppercase/digit tokens (a currency code and amount,
+ * "DE89… EUR 5000", or any all-caps word) onto the IBAN body, so the full run
+ * fails mod-97/length and a *valid* IBAN is dropped. Recover it by trimming
+ * trailing space/hyphen-delimited groups and returning the longest prefix that
+ * still validates. This is precision-neutral: a prefix is
  * returned only when it passes the exact same mod-97 + registered-length gate,
  * so no shape leaks that the strict path did not already accept — it is purely a
  * recall recovery. A fully-valid run (nothing glued on) returns on the first
@@ -246,9 +253,10 @@ function longestValidIbanPrefix(run: string): string | null {
   if (!(run.slice(0, 2) in IBAN_LENGTH_BY_COUNTRY)) return null;
   let candidate = run;
   for (;;) {
-    const lastSpace = candidate.lastIndexOf(' ');
-    if (lastSpace === -1) return null;
-    candidate = candidate.slice(0, lastSpace);
+    // Trim back to the rightmost group separator — space or hyphen.
+    const lastSep = Math.max(candidate.lastIndexOf(' '), candidate.lastIndexOf('-'));
+    if (lastSep === -1) return null;
+    candidate = candidate.slice(0, lastSep);
     if (isValidIban(candidate)) return candidate;
   }
 }

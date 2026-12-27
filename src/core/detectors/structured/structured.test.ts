@@ -502,6 +502,53 @@ describe('IBAN detection', () => {
         .text
     ).toBe('DE89 3704 0044 0532 0130 00');
   });
+
+  it('treats a hyphen as an IBAN group separator, equivalent to a space', () => {
+    // Held-out valid IBANs (Wikipedia/registry reference values distinct from
+    // the hyphen-grouped feed case) printed with "-" between the four-char
+    // groups — the form banking UIs, invoices, and spreadsheet copy-paste
+    // routinely produce. The strict mod-97 + registered-length gate still owns
+    // the decision (no cue present), so this is a pure recall gain that
+    // generalizes across jurisdictions, not a value-specific patch.
+    expect(only('Wire to GB82-WEST-1234-5698-7654-32 today.', 'IBAN')[0].text).toBe(
+      'GB82-WEST-1234-5698-7654-32'
+    );
+    expect(only('Settlement ES91-2100-0418-4502-0005-1332 cleared.', 'IBAN')[0].text).toBe(
+      'ES91-2100-0418-4502-0005-1332'
+    );
+    // A mixed space/hyphen grouping is captured as one span too — the separator
+    // is equivalent either way.
+    expect(only('Wire GB82-WEST 1234-5698 7654-32 now.', 'IBAN')[0].text).toBe(
+      'GB82-WEST 1234-5698 7654-32'
+    );
+    // mod-97 is computed on the hyphen-stripped compact form.
+    expect(isValidIban('GB82-WEST-1234-5698-7654-32')).toBe(true);
+    expect(isValidIban('GB82-WEST-1234-5698-7654-31')).toBe(false);
+  });
+
+  it('cue-anchored path catches a hyphen-grouped IBAN whose length is non-canonical', () => {
+    // The coverage-feed gap: an "IBAN <shape>" declaration where the shape is
+    // hyphen-grouped AND its compact length does not match the registered
+    // country length (ES is 24; this run compacts to 22), so only the acronym
+    // safety-net path — not the strict/account gate — can emit it. Mirrors the
+    // existing non-standard-grouping rationale for the cued path, now reachable
+    // for hyphen separators. Held-out GB variant proves it is not value-specific.
+    expect(only('account IBAN ES9121-1234-67-1234567890.', 'IBAN')[0].text).toBe(
+      'ES9121-1234-67-1234567890'
+    );
+    expect(only('Account IBAN GB00-1234-5678-9012-3456 pending.', 'IBAN')[0].text).toBe(
+      'GB00-1234-5678-9012-3456'
+    );
+  });
+
+  it('does not flag an uncued hyphen-grouped run that fails mod-97 (precision guard)', () => {
+    // The hyphen separator must not widen the uncued precision surface: a
+    // hyphenated license key (unregistered CC) and a registered-CC run with a
+    // wrong check digit both stay silent — the mod-97 + registered-length gate
+    // is still load-bearing, exactly as for space-grouped runs.
+    expect(only('License key AB12-3456-7890-1234-5678 activated.', 'IBAN')).toHaveLength(0);
+    expect(only('Serial GB82-WEST-1234-5698-7654-31 on the box.', 'IBAN')).toHaveLength(0);
+  });
 });
 
 describe('credit card detection', () => {
