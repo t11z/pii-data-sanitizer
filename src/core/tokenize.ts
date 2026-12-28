@@ -43,6 +43,12 @@ const SCRIPT_TESTS: Array<[Script, RegExp]> = [
   // this engine targets (form fields, "name: …", Thai names inside Latin text),
   // where the word tokenizer isolates them like any other script.
   ['Thai', /\p{Script=Thai}/u],
+  // Sinhala (Sri Lanka) and Myanmar (Burmese) are both unicameral/caseless
+  // Brahmic-family own scripts, like Thai and the Indic scripts above. Words are
+  // delimiter-separated in the structured/mixed text this engine targets, so the
+  // word tokenizer isolates name tokens without special handling.
+  ['Sinhala', /\p{Script=Sinhala}/u],
+  ['Myanmar', /\p{Script=Myanmar}/u],
   ['Han', /\p{Script=Han}/u],
 ];
 

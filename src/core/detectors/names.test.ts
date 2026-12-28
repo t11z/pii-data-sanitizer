@@ -266,6 +266,72 @@ describe('Thai names (unicameral / caseless)', () => {
   });
 });
 
+describe('Sinhala names (unicameral / caseless)', () => {
+  // Held-out real Sinhala names from the ingested Wikidata (CC0) Sinhala pack.
+  // Sinhala carries no case, so a bare DB hit must suffice — the test proves the
+  // caseless-script path, not these specific strings (like Thai / Georgian).
+  const siSource = new PackNameSource();
+  siSource.addWords(['බුද්ධික', 'මෙන්ඩිස්'], { script: 'Sinhala', tier: 'core' });
+  const siPersons = (text: string) =>
+    detect(text, { nameSource: siSource })
+      .filter((s) => s.type === 'PERSON')
+      .map((s) => s.text);
+
+  it('detects a Sinhala full name present in the database', () => {
+    expect(siPersons('කරුණාකර බුද්ධික මෙන්ඩිස් අමතන්න.')).toContain('බුද්ධික මෙන්ඩිස්');
+  });
+
+  it('does not flag an unknown Sinhala token without context', () => {
+    // Caseless, so detection rests entirely on DB membership: an invented token
+    // with no title/role cue must not match.
+    expect(siPersons('අද zzqශ්වර්බ්ලැක් බලන්න.')).not.toContain('zzqශ්වර්බ්ලැක්');
+  });
+
+  it('detects a held-out Sinhala name from the full committed pack', () => {
+    // කුමාර / ධර්මසේන are absent from the minimal source above — detection here can
+    // only come from the ingested Sinhala pack, proving the coverage generalizes.
+    const fullSource = nameSourceFromBuildInputs();
+    const personsFull = (text: string) =>
+      detect(text, { nameSource: fullSource })
+        .filter((s) => s.type === 'PERSON')
+        .map((s) => s.text);
+    expect(personsFull('කරුණාකර කුමාර ධර්මසේන සම්බන්ධ කරගන්න.')).toContain('කුමාර ධර්මසේන');
+  });
+});
+
+describe('Myanmar (Burmese) names (unicameral / caseless)', () => {
+  // Held-out real Burmese names from the ingested Wikidata (CC0) Myanmar pack.
+  // Burmese carries no case, so a bare DB hit must suffice — the test proves the
+  // caseless-script path, not these specific strings (like Thai / Georgian).
+  const mySource = new PackNameSource();
+  mySource.addWords(['နော်ရထာ', 'မင်းရဲ'], { script: 'Myanmar', tier: 'core' });
+  const myPersons = (text: string) =>
+    detect(text, { nameSource: mySource })
+      .filter((s) => s.type === 'PERSON')
+      .map((s) => s.text);
+
+  it('detects a Burmese full name present in the database', () => {
+    expect(myPersons('ဆက်သွယ်ရန် နော်ရထာ မင်းရဲ။')).toContain('နော်ရထာ မင်းရဲ');
+  });
+
+  it('does not flag an unknown Burmese token without context', () => {
+    // Caseless, so detection rests entirely on DB membership: an invented token
+    // with no title/role cue must not match.
+    expect(myPersons('ယနေ့ ဇ်ဇ်ကွာဘလက် ကိုကြည့်ပါ။')).not.toContain('ဇ်ဇ်ကွာဘလက်');
+  });
+
+  it('detects a held-out Burmese name from the full committed pack', () => {
+    // မိုးဗြဲ / နရပတိ are absent from the minimal source above — detection here can
+    // only come from the ingested Myanmar pack, proving the coverage generalizes.
+    const fullSource = nameSourceFromBuildInputs();
+    const personsFull = (text: string) =>
+      detect(text, { nameSource: fullSource })
+        .filter((s) => s.type === 'PERSON')
+        .map((s) => s.text);
+    expect(personsFull('ဆက်သွယ်ရန် မိုးဗြဲ နရပတိ။')).toContain('မိုးဗြဲ နရပတိ');
+  });
+});
+
 describe('context-based detection (generalizes beyond the DB)', () => {
   // All names below are deliberately ABSENT from the name database, so these only
   // pass via the title/role/particle heuristics — never via dictionary lookup.
