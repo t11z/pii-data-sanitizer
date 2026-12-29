@@ -1373,6 +1373,41 @@ describe('phone detection', () => {
     expect(only('Contact support at 555.123.4567 for help.', 'PHONE')[0].text).toBe('555.123.4567');
     expect(only('Reach the desk at 212.867.5309 today.', 'PHONE')[0].text).toBe('212.867.5309');
   });
+
+  it('does not flag an allocation-invalid SSN/ITIN-shaped 3-2-4 run as a phone', () => {
+    // No telephone numbering plan groups a nine-digit number as 3-2-4 (see
+    // nationalId.ts), so a dashed "AAA-GG-SSSS" run is an identifier shape, not a
+    // phone. A VALID SSN/ITIN is claimed by NATIONAL_ID and resolved away from
+    // PHONE; a run that fails the SSA/ITIN allocation rules emits no NATIONAL_ID
+    // span and would otherwise leak here on the hyphen grouping alone. Held-out
+    // runs (distinct from the gap's 992-11-3344), each failing a different rule:
+    // reserved 9xx area with an out-of-range group, never-assigned area 666, group
+    // 00, serial 0000. The engine must emit nothing for any of them.
+    expect(only('Distractor sequence 918-11-4420 appears in the trace.', 'PHONE')).toHaveLength(0);
+    expect(only('Reserved firmware id 900-40-2200 was shipped.', 'PHONE')).toHaveLength(0);
+    expect(only('Reference code 666-45-1200 flagged by the scanner.', 'PHONE')).toHaveLength(0);
+    expect(only('Line 123-00-6789 noted.', 'PHONE')).toHaveLength(0); // group 00
+    expect(only('Code 123-45-0000 logged.', 'PHONE')).toHaveLength(0); // serial 0000
+    expect(detect('Distractor sequence 918-11-4420 appears in the trace.')).toHaveLength(0);
+  });
+
+  it('still detects a real nine-digit 3-3-4 phone (guard is 3-2-4-specific)', () => {
+    // The SSN-shape guard keys on the exact 3-2-4 grouping; a genuine 3-3-4 US
+    // local number must survive. Held-out numbers, distinct from any SSN case.
+    expect(only('Reach the on-call engineer on 213-555-0184 after hours.', 'PHONE')[0].text).toBe(
+      '213-555-0184'
+    );
+    expect(only('Call 415-867-0188 for support.', 'PHONE')[0].text).toBe('415-867-0188');
+  });
+
+  it('keeps emitting a valid SSN/ITIN as NATIONAL_ID despite the phone guard', () => {
+    // The phone-side guard must not swallow genuine national IDs: valid runs are
+    // still claimed by the NATIONAL_ID detector. Held-out valid SSN + ITIN values.
+    expect(only('Payroll SSN 236-10-8842 was added to the record.', 'NATIONAL_ID')[0].text).toBe(
+      '236-10-8842'
+    );
+    expect(only('Taxpayer ITIN 912-70-1234 verified.', 'NATIONAL_ID')[0].text).toBe('912-70-1234');
+  });
 });
 
 describe('credit card beats phone on overlap', () => {
