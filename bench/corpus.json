@@ -1170,6 +1170,36 @@
     "entities": []
   },
   {
+    "text": "Distractor sequence 918-11-4420 appears in the trace.",
+    "entities": []
+  },
+  {
+    "text": "Reserved firmware id 900-40-2200 was shipped.",
+    "entities": []
+  },
+  {
+    "text": "Reference code 666-45-1200 flagged by the scanner.",
+    "entities": []
+  },
+  {
+    "text": "Reach the on-call engineer on 213-555-0184 after hours.",
+    "entities": [
+      {
+        "type": "PHONE",
+        "text": "213-555-0184"
+      }
+    ]
+  },
+  {
+    "text": "Payroll SSN 236-10-8842 was added to the record.",
+    "entities": [
+      {
+        "type": "NATIONAL_ID",
+        "text": "236-10-8842"
+      }
+    ]
+  },
+  {
     "text": "German tax ID 65929970489 is on the invoice.",
     "entities": [
       {

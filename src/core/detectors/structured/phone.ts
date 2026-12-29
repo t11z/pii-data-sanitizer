@@ -45,6 +45,18 @@ function isDateShaped(s: string): boolean {
   return a >= 1 && b >= 1 && a <= 31 && b <= 31 && (a <= 12 || b <= 12);
 }
 
+// A nine-digit run grouped exactly 3-2-4 with hyphens ("AAA-GG-SSSS") is the US
+// SSN / ITIN presentation, never a telephone number: as `nationalId.ts` documents,
+// no telephone numbering plan groups a nine-digit number as 3-2-4. A *valid*
+// SSN/ITIN is claimed by the national-ID detector (conf 0.92) and overlap-resolved
+// away from PHONE; but a run whose area/group fails the SSA/ITIN allocation rules —
+// a reserved 9xx area with an out-of-range group ("900-11-2222", group 11), a
+// never-assigned area ("992-11-3344"), group "00", serial "0000", area 000/666 —
+// emits no NATIONAL_ID span and would otherwise leak here on the hyphen-grouping
+// signal alone. Dropping the whole 3-2-4 dashed shape closes that class (any
+// SSN-shaped decoy / reserved code / batch id) without touching a real phone.
+const SSN_SHAPE = /^\d{3}-\d{2}-\d{4}$/;
+
 // A near-miss IPv4 address: four dot-separated groups of 1–3 digits with at
 // least one octet above 255. A valid dotted quad is claimed by the IP detector
 // and overlap-resolved away from PHONE, but an out-of-range one ("10.0.0.299",
@@ -208,6 +220,9 @@ export function detectPhones(text: string): Span[] {
     if (isNearMissIpv4(trimmed)) continue;
     // Skip compact "YYYYMMDD-NNN" date-prefixed references (ticket / case IDs).
     if (isCompactDateRef(trimmed)) continue;
+    // Skip SSN/ITIN-shaped 3-2-4 dashed runs: an identifier shape, never a phone
+    // (valid ones are claimed by the NATIONAL_ID detector; see SSN_SHAPE above).
+    if (SSN_SHAPE.test(trimmed)) continue;
     // Skip digit runs embedded in an alphanumeric identifier (order/ticket/
     // invoice/serial numbers like "ORD-2025-001847-X") — not phone numbers.
     if (fusedToLetters(text, start, end)) continue;
